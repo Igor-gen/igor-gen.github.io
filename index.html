@@ -72,9 +72,7 @@
   <span id="toastMsg" class="flex-1"></span>
 </div>
 
-<!-- WELCOME SCREEN -->
-<div id="welcomeScreen" class="fixed inset-0 z-[50] flex flex-col text-white overflow-y-auto" style="background: radial-gradient(circle at 50% 50%, #1a2a3a 0%, #0d131a 100%); background-attachment: fixed; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
-  <!-- Emblém: kompas so stromom života -->
+<!-- Emblém: kompas so stromom života -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
       <symbol id="emblem" viewBox="0 0 100 100">
@@ -101,6 +99,10 @@
       <filter id="nodeGlow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="3.5"/></filter>
     </defs>
   </svg>
+
+<!-- WELCOME SCREEN -->
+<div id="welcomeScreen" class="fixed inset-0 z-[50] flex flex-col text-white overflow-y-auto" style="background: radial-gradient(circle at 50% 50%, #1a2a3a 0%, #0d131a 100%); background-attachment: fixed; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;">
+  
 
   <!-- Abstraktné pozadie: sieť uzlov v rohoch, nenápadný rodinný strom a kompas -->
   <svg class="pointer-events-none fixed inset-0 z-0 w-full h-full" viewBox="0 0 1408 768" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -265,6 +267,9 @@
         <button id="btnDocxBook" onclick="closeFileMenu();vytvorDocxKnihu()" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-file-doc mr-2 text-emerald-700"></i><span>Editovateľná kniha (DOCX)</span></button>
         <div id="adminMenuSection" class="hidden pt-1 mt-1 border-t border-slate-200">
           <button id="btnInviteUser" onclick="closeFileMenu();inviteGenealogyUser()" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-envelope-simple mr-2 text-emerald-600"></i><span data-i18n="menuInvite">Pozvať používateľa</span></button>
+        </div>
+        <div class="pt-1 mt-1 border-t border-slate-200">
+          <button type="button" onclick="closeFileMenu();openAboutModal()" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-info mr-2 text-sky-600"></i><span data-i18n="menuAbout">O aplikácii</span></button>
         </div>
       </div>
     </div>
@@ -676,6 +681,29 @@
   </div>
 </div>
 
+<!-- O APLIKÁCII -->
+<div id="aboutModal" class="fixed inset-0 z-[105] bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4" onclick="if(event.target===this)closeAboutModal()">
+  <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200">
+    <div class="relative px-6 pt-7 pb-6 text-center text-white" style="background: radial-gradient(circle at 50% 50%, #1a2a3a 0%, #0d131a 100%);">
+      <button type="button" onclick="closeAboutModal()" class="absolute top-3 right-3 text-white/60 hover:text-white p-1.5 rounded-lg hover:bg-white/10"><i class="ph-bold ph-x text-lg"></i></button>
+      <svg class="w-20 h-20 mx-auto mb-2" viewBox="0 0 100 100" style="filter: drop-shadow(0 0 14px rgba(82,165,255,0.55));"><use href="#emblem"/></svg>
+      <div class="text-3xl font-bold tracking-tight" style="font-family: 'Montserrat', 'Segoe UI', sans-serif;">Genealogy</div>
+    </div>
+    <div class="p-5 space-y-4 text-sm">
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1" data-i18n="aboutVersion">Verzia aplikácie</div>
+        <div id="aboutVersionText" class="font-mono font-semibold text-slate-800"></div>
+      </div>
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1" data-i18n="aboutContact">Kontakt na administrátora</div>
+        <a id="aboutMailLink" class="text-indigo-700 hover:text-indigo-900 hover:underline font-semibold break-all"></a>
+      </div>
+      <a id="aboutManualLink" target="_blank" rel="noopener" download class="w-full px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center justify-center gap-2 transition"><i class="ph-bold ph-download-simple"></i><span data-i18n="aboutManual">Stiahnuť návod</span></a>
+      <button type="button" onclick="closeAboutModal()" class="w-full px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition" data-i18n="fanClose">Zavrieť</button>
+    </div>
+  </div>
+</div>
+
 <!-- CONFIRM MODAL (Vymazanie akcií) -->
 <div id="confirmModal" class="fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
   <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-6 text-center transform scale-95 transition-transform duration-300" id="confirmModalContent">
@@ -815,6 +843,7 @@ document.getElementById('btnConfirmOk').addEventListener('click', () => {
 const i18n = {
   sk: {
     pageTitle: "Genealogy - Rodokmeň",
+    menuAbout: "O aplikácii", aboutVersion: "Verzia aplikácie", aboutContact: "Kontakt na administrátora", aboutManual: "Stiahnuť návod",
     familyPrefix: "Rodina",
     srcTitle: "Aktuálny zdroj údajov",
     menuLbl: "Menu",
@@ -900,6 +929,7 @@ const i18n = {
   },
   cs: {
     pageTitle: "Genealogy - Rodokmen",
+    menuAbout: "O aplikaci", aboutVersion: "Verze aplikace", aboutContact: "Kontakt na administrátora", aboutManual: "Stáhnout návod",
     familyPrefix: "Rodina",
     srcTitle: "Aktuální zdroj údajů",
     menuLbl: "Menu",
@@ -974,6 +1004,7 @@ const i18n = {
   },
   en: {
     pageTitle: "Genealogy - Family Tree",
+    menuAbout: "About", aboutVersion: "App version", aboutContact: "Administrator contact", aboutManual: "Download manual",
     familyPrefix: "Family",
     srcTitle: "Current data source",
     menuLbl: "Menu",
@@ -1048,6 +1079,7 @@ const i18n = {
   },
   de: {
     pageTitle: "Genealogy - Stammbaum",
+    menuAbout: "Über die App", aboutVersion: "App-Version", aboutContact: "Administrator-Kontakt", aboutManual: "Anleitung herunterladen",
     familyPrefix: "Familie",
     srcTitle: "Aktuelle Datenquelle",
     menuLbl: "Menü",
@@ -4020,8 +4052,10 @@ function updateDbStatusUI() {
   if (typeof window.syncChatVisibility === 'function') window.syncChatVisibility();
   if (dbConnection) {
     let host = BACKEND_URL; try { host = new URL(BACKEND_URL).host; } catch (e) {}
-    document.getElementById('sidebarDbHost').innerText = `${dbConnection.username} @ ${host}`;
-    box.title = t('dbConnectedLbl') + ': ' + host;
+    const cu = (window.Clerk && window.Clerk.isSignedIn) ? window.Clerk.user : null;
+    const ucet = cu ? ((cu.primaryEmailAddress && cu.primaryEmailAddress.emailAddress) || cu.username || cu.fullName || '') : '';
+    document.getElementById('sidebarDbHost').innerText = ucet || host;
+    box.title = t('dbConnectedLbl') + ': ' + host + (ucet ? ' (' + ucet + ')' : '');
     box.classList.remove('hidden');
   } else { box.classList.add('hidden'); }
 }
@@ -4924,7 +4958,20 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 
 // Clerk is initialized when the page has finished loading; openDbModal also checks readiness.
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
-console.log('Genealogy index16c-v71');
+// ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
+// Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_v0XY.html
+const APP_VERSION = '03_12_2026_v02';
+const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
+const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
+function openAboutModal() {
+  document.getElementById('aboutVersionText').textContent = APP_VERSION;
+  const m = document.getElementById('aboutMailLink'); m.textContent = APP_ADMIN_EMAIL; m.href = 'mailto:' + APP_ADMIN_EMAIL;
+  document.getElementById('aboutManualLink').href = APP_MANUAL_URL;
+  document.getElementById('aboutModal').classList.remove('hidden');
+}
+function closeAboutModal() { document.getElementById('aboutModal').classList.add('hidden'); }
+window.addEventListener('keydown', e => { if (e.key === 'Escape') closeAboutModal(); });
+console.log('Genealogy ' + APP_VERSION);
 window.addEventListener('load', () => {
   ensureClerkReady().then(() => checkAdminRole()).catch(err => console.error('Clerk initialization failed:', err));
 });
@@ -7444,20 +7491,20 @@ async function generujDocxKnihu(vybraneRodySet = null) {
     const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, ImageRun, AlignmentType, HeadingLevel, BorderStyle, WidthType, Footer, PageNumber } = D;
     const green = '3B4E29', frameGreen = 'D8DCD4', dark = '2C3A22', muted = '718064';
     const children = [];
-    const para = (text, opts = {}) => new Paragraph({ children: [new TextRun({ text: String(text || ''), font: 'Cormorant Garamond', ...opts.run })], ...opts.paragraph });
-    children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 2600, after: 180 }, children: [new TextRun({ text: t('pdfBookTitle') || 'Rodinná kronika', bold: true, italics: true, size:  forty = 40, color: green, font: 'Cormorant Garamond' })] }));
-    children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 300 }, children: [new TextRun({ text: t('pdfBookSub') || 'Rodinný rodokmeň', italics: true, size: 26, color: green, font: 'Cormorant Garamond' })] }));
+    const para = (text, opts = {}) => new Paragraph({ children: [new TextRun({ text: String(text || ''), font: 'Georgia', ...opts.run })], ...opts.paragraph });
+    children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 2600, after: 180 }, children: [new TextRun({ text: t('pdfBookTitle') || 'Rodinná kronika', bold: true, italics: true, size: 40, color: green, font: 'Georgia' })] }));
+    children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 300 }, children: [new TextRun({ text: t('pdfBookSub') || 'Rodinný rodokmeň', italics: true, size: 26, color: green, font: 'Georgia' })] }));
     children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 450, after: 300 }, children: [new TextRun({ text: '❧  ❦  ❧', size: 28, color: green })] }));
-    children.push(new Paragraph({ alignment: AlignmentType.CENTER, heading: HeadingLevel.HEADING_1, spacing: { before: 350, after: 260 }, children: [new TextRun({ text: t('pdfBookToc') || 'Obsah', color: green, font: 'Cormorant Garamond' })] }));
+    children.push(new Paragraph({ alignment: AlignmentType.CENTER, heading: HeadingLevel.HEADING_1, spacing: { before: 350, after: 260 }, children: [new TextRun({ text: t('pdfBookToc') || 'Obsah', color: green, font: 'Georgia' })] }));
 
     const families = pdfBookRodinyZoznam();
     families.forEach((rec, i) => {
-      children.push(new Paragraph({ spacing: { after: 90 }, tabStops: [{ type: 'right', position: 9000 }], children: [new TextRun({ text: rec.nazov, font: 'Cormorant Garamond', size: 23, color: green }), new TextRun({ text: '   ' + '·'.repeat(8) + '   ', color: muted }), new TextRun({ text: String(i + 1), bold: true, color: green })] }));
+      children.push(new Paragraph({ spacing: { after: 90 }, tabStops: [{ type: 'right', position: 9000 }], children: [new TextRun({ text: rec.nazov, font: 'Georgia', size: 23, color: green }), new TextRun({ text: '   ' + '·'.repeat(8) + '   ', color: muted }), new TextRun({ text: String(i + 1), bold: true, color: green })] }));
     });
 
     const imageJobs = [];
     for (const rec of families) {
-      children.push(new Paragraph({ pageBreakBefore: true, heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, spacing: { before: 250, after: 180 }, children: [new TextRun({ text: rec.nazov, bold: true, italics: true, size: 34, color: green, font: 'Cormorant Garamond' })] }));
+      children.push(new Paragraph({ pageBreakBefore: true, heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER, spacing: { before: 250, after: 180 }, children: [new TextRun({ text: rec.nazov, bold: true, italics: true, size: 34, color: green, font: 'Georgia' })] }));
       children.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 220 }, children: [new TextRun({ text: '❧  ❦  ❧', color: green, size: 20 })] }));
       const members = pdfBookClenoviaRodiny(rec.fam);
       for (const person of members) {
@@ -7471,10 +7518,10 @@ async function generujDocxKnihu(vybraneRodySet = null) {
             catch (e) { photoRun = null; }
           }
         }
-        const infoParas = [new Paragraph({ spacing: { after: 100 }, children: [new TextRun({ text: fullName, bold: true, italics: true, size: 27, color: green, font: 'Cormorant Garamond' })] })];
-        pdfBookRiadky(person, new Map()).forEach(r => infoParas.push(new Paragraph({ spacing: { after: 35 }, children: [new TextRun({ text: r.l + ': ', bold: true, color: muted, font: 'Cormorant Garamond' }), new TextRun({ text: r.v, color: dark, font: 'Cormorant Garamond' })] })));
+        const infoParas = [new Paragraph({ spacing: { after: 100 }, children: [new TextRun({ text: fullName, bold: true, italics: true, size: 27, color: green, font: 'Georgia' })] })];
+        pdfBookRiadky(person, new Map()).forEach(r => infoParas.push(new Paragraph({ spacing: { after: 35 }, children: [new TextRun({ text: r.l + ': ', bold: true, color: muted, font: 'Georgia' }), new TextRun({ text: r.v, color: dark, font: 'Georgia' })] })));
         const partnerText = pdfBookOdstavceOsoby(person, !!(person.id === rec.fam.husbandId || person.id === rec.fam.wifeId), rec.fam, new Map()).map(o => o.lines.join(' ')).join(' ');
-        if (partnerText) infoParas.push(new Paragraph({ spacing: { before: 70, after: 70 }, children: [new TextRun({ text: partnerText, italics: true, color: muted, font: 'Cormorant Garamond' })] }));
+        if (partnerText) infoParas.push(new Paragraph({ spacing: { before: 70, after: 70 }, children: [new TextRun({ text: partnerText, italics: true, color: muted, font: 'Georgia' })] }));
         const noBorders = { top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }, insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' } };
         const leftCell = new TableCell({ width: { size: 24, type: WidthType.PERCENTAGE }, verticalAlign: 'top', margins: { top: 80, bottom: 100, left: 80, right: 180 }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: photoRun ? [photoRun] : [new TextRun({ text: ' ', size: 10 })] })] });
         const rightCell = new TableCell({ width: { size: 76, type: WidthType.PERCENTAGE }, verticalAlign: 'top', margins: { top: 40, bottom: 100, left: 120, right: 80 }, children: infoParas });
@@ -7482,13 +7529,13 @@ async function generujDocxKnihu(vybraneRodySet = null) {
         const story = String(person.story || '').trim();
         if (story && storyPlain(story)) {
           const rich = pdfBookParseStoryParagraphs(story);
-          const richParas = rich.map(tokens => new Paragraph({ spacing: { before: 70, after: 90, line: 290 }, indent: { left: 180, right: 120 }, children: tokens.map(tok => new TextRun({ text: tok.text, bold: !!tok.bold, italics: !!tok.italic, underline: tok.underline ? {} : undefined, strike: !!tok.strike, size: Math.round((tok.sizePt || 9.5) * 2), color: dark, font: 'Cormorant Garamond' })) }));
+          const richParas = rich.map(tokens => new Paragraph({ spacing: { before: 70, after: 90, line: 290 }, indent: { left: 180, right: 120 }, children: tokens.map(tok => new TextRun({ text: tok.text, bold: !!tok.bold, italics: !!tok.italic, underline: tok.underline ? {} : undefined, strike: !!tok.strike, size: Math.round((tok.sizePt || 9.5) * 2), color: dark, font: 'Georgia' })) }));
           children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, borders: { ...noBorders, top: { style: BorderStyle.SINGLE, size: 4, color: frameGreen }, bottom: { style: BorderStyle.SINGLE, size: 4, color: frameGreen }, left: { style: BorderStyle.SINGLE, size: 4, color: frameGreen }, right: { style: BorderStyle.SINGLE, size: 4, color: frameGreen } }, rows: [new TableRow({ cantSplit: true, children: [new TableCell({ margins: { top: 130, bottom: 130, left: 180, right: 180 }, children: richParas.length ? richParas : [para(docxBookPlainStory(story))] })] })] }));
         }
         children.push(new Paragraph({ spacing: { after: 180 }, children: [new TextRun({ text: ' ', size: 5 })] }));
       }
     }
-    const doc = new Document({ creator: 'Genealogy', title: t('pdfBookTitle') || 'Rodinná kronika', description: 'Editovateľná rodinná kniha', styles: { default: { document: { run: { font: 'Cormorant Garamond', size: 22, color: dark }, paragraph: { spacing: { after: 80 } } } }, paragraphStyles: [{ id: 'Heading1', name: 'Heading 1', basedOn: 'Normal', next: 'Normal', run: { font: 'Cormorant Garamond', bold: true, color: green, size: 32 }, paragraph: { spacing: { before: 220, after: 160 }, outlineLevel: 0 } }] }, sections: [{ properties: { page: {
+    const doc = new Document({ creator: 'Genealogy', title: t('pdfBookTitle') || 'Rodinná kronika', description: 'Editovateľná rodinná kniha', styles: { default: { document: { run: { font: 'Georgia', size: 22, color: dark }, paragraph: { spacing: { after: 80 } } } }, paragraphStyles: [{ id: 'Heading1', name: 'Heading 1', basedOn: 'Normal', next: 'Normal', run: { font: 'Georgia', bold: true, color: green, size: 32 }, paragraph: { spacing: { before: 220, after: 160 }, outlineLevel: 0 } }] }, sections: [{ properties: { page: {
         size: { width: 11906, height: 16838 },
         margin: { top: 1250, right: 1250, bottom: 1250, left: 1250 },
         borders: {
