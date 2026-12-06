@@ -269,6 +269,7 @@
           <button id="btnInviteUser" onclick="closeFileMenu();inviteGenealogyUser()" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-envelope-simple mr-2 text-emerald-600"></i><span data-i18n="menuInvite">Pozvať používateľa</span></button>
         </div>
         <div class="pt-1 mt-1 border-t border-slate-200">
+          <button type="button" id="btnThemeToggle" role="switch" aria-checked="true" onclick="toggleTheme()" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100 flex items-center"><i class="ph ph-moon mr-2 text-indigo-600"></i><span data-i18n="menuTheme" class="flex-1">Tmavý režim</span><span id="themeSwitch" style="position:relative;display:inline-block;width:32px;height:16px;border-radius:9999px;background:#4f46e5;transition:background .2s"><span id="themeKnob" style="position:absolute;top:2px;left:18px;width:12px;height:12px;border-radius:9999px;background:#fff;transition:left .2s"></span></span></button>
           <button type="button" onclick="closeFileMenu();openAboutModal()" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-info mr-2 text-sky-600"></i><span data-i18n="menuAbout">O aplikácii</span></button>
         </div>
       </div>
@@ -816,6 +817,31 @@ function toggleLeftSidebar() { document.getElementById('leftSidebar').classList.
 function openPersonPanelMobile() { document.getElementById('personDetailPanel').classList.remove('translate-x-full'); }
 function closePersonPanelMobile() { document.getElementById('personDetailPanel').classList.add('translate-x-full'); }
 
+// ===== SVETLÝ / TMAVÝ REŽIM (predvolený je tmavý; voľba sa pamätá v prehliadači) =====
+const THEME_KEY = 'genealogy_theme';
+let APP_THEME = 'dark';
+try { const _ts = localStorage.getItem(THEME_KEY); if (_ts === 'light' || _ts === 'dark') APP_THEME = _ts; } catch (e) {}
+function themeColors() {
+  return APP_THEME === 'dark' ? { grey: '#94a3b8', grid: 'rgba(255,255,255,0.06)' } : { grey: '#475569', grid: '#e2e8f0' };
+}
+function updateThemeMenuUI() {
+  const on = APP_THEME === 'dark';
+  const sw = document.getElementById('themeSwitch'), kn = document.getElementById('themeKnob'), b = document.getElementById('btnThemeToggle');
+  if (sw) sw.style.background = on ? '#4f46e5' : '#cbd5e1';
+  if (kn) kn.style.left = on ? '18px' : '2px';
+  if (b) b.setAttribute('aria-checked', on ? 'true' : 'false');
+}
+function applyTheme() {
+  document.body.classList.toggle('theme-dark', APP_THEME === 'dark');
+  updateThemeMenuUI();
+  try { drawTree(); } catch (e) {}
+}
+function toggleTheme() {
+  APP_THEME = APP_THEME === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem(THEME_KEY, APP_THEME); } catch (e) {}
+  applyTheme();
+}
+
 // --- CUSTOM CONFIRM MODAL ---
 let confirmCallback = null;
 function showConfirm(title, message, callback) {
@@ -843,7 +869,7 @@ document.getElementById('btnConfirmOk').addEventListener('click', () => {
 const i18n = {
   sk: {
     pageTitle: "Genealogy - Rodokmeň",
-    menuAbout: "O aplikácii", aboutVersion: "Verzia aplikácie", aboutContact: "Kontakt na administrátora", aboutManual: "Stiahnuť návod",
+    menuAbout: "O aplikácii", aboutVersion: "Verzia aplikácie", aboutContact: "Kontakt na administrátora", aboutManual: "Stiahnuť návod", menuTheme: "Tmavý režim",
     familyPrefix: "Rodina",
     srcTitle: "Aktuálny zdroj údajov",
     menuLbl: "Menu",
@@ -929,7 +955,7 @@ const i18n = {
   },
   cs: {
     pageTitle: "Genealogy - Rodokmen",
-    menuAbout: "O aplikaci", aboutVersion: "Verze aplikace", aboutContact: "Kontakt na administrátora", aboutManual: "Stáhnout návod",
+    menuAbout: "O aplikaci", aboutVersion: "Verze aplikace", aboutContact: "Kontakt na administrátora", aboutManual: "Stáhnout návod", menuTheme: "Tmavý režim",
     familyPrefix: "Rodina",
     srcTitle: "Aktuální zdroj údajů",
     menuLbl: "Menu",
@@ -1004,7 +1030,7 @@ const i18n = {
   },
   en: {
     pageTitle: "Genealogy - Family Tree",
-    menuAbout: "About", aboutVersion: "App version", aboutContact: "Administrator contact", aboutManual: "Download manual",
+    menuAbout: "About", aboutVersion: "App version", aboutContact: "Administrator contact", aboutManual: "Download manual", menuTheme: "Dark mode",
     familyPrefix: "Family",
     srcTitle: "Current data source",
     menuLbl: "Menu",
@@ -1079,7 +1105,7 @@ const i18n = {
   },
   de: {
     pageTitle: "Genealogy - Stammbaum",
-    menuAbout: "Über die App", aboutVersion: "App-Version", aboutContact: "Administrator-Kontakt", aboutManual: "Anleitung herunterladen",
+    menuAbout: "Über die App", aboutVersion: "App-Version", aboutContact: "Administrator-Kontakt", aboutManual: "Anleitung herunterladen", menuTheme: "Dunkler Modus",
     familyPrefix: "Familie",
     srcTitle: "Aktuelle Datenquelle",
     menuLbl: "Menü",
@@ -2136,16 +2162,16 @@ function hrebenNastavKoren(id, docasne) {
 
 // --- KRESLENIE ---
 function hrebenNakresli(c, z) {
-  const bh = LAYOUT.bh;
+  const bh = LAYOUT.bh, tc = themeColors();
   c.save(); c.translate(z.dx, 0);
   c.lineCap = 'butt'; c.lineJoin = 'miter';
   z.ciary.forEach(l => {
     c.beginPath(); c.moveTo(l.x1, l.y1); c.lineTo(l.x2, l.y2);
-    c.strokeStyle = l.typ === 'man' ? '#e11d48' : l.typ === 'odk' ? '#f97316' : '#475569';
+    c.strokeStyle = l.typ === 'man' ? '#e11d48' : l.typ === 'odk' ? '#f97316' : tc.grey;
     c.lineWidth = l.typ === 'man' ? 2.5 : 2; c.stroke();
   });
   z.bodky.forEach(b => {
-    c.beginPath(); c.fillStyle = b.farba; c.arc(b.x, b.y, b.r, 0, Math.PI * 2); c.fill();
+    c.beginPath(); c.fillStyle = (b.farba === '#475569') ? tc.grey : b.farba; c.arc(b.x, b.y, b.r, 0, Math.PI * 2); c.fill();
     if (b.biely) { c.lineWidth = 2; c.strokeStyle = '#ffffff'; c.stroke(); }
   });
   z.stitky.forEach(s => {
@@ -2303,7 +2329,7 @@ function drawTree() {
 }
 
 function drawSubtleGrid() {
-  ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 1; const gridSize = 40 * scale; const offsetX = panX % gridSize; const offsetY = panY % gridSize;
+  ctx.strokeStyle = themeColors().grid; ctx.lineWidth = 1; const gridSize = 40 * scale; const offsetX = panX % gridSize; const offsetY = panY % gridSize;
   ctx.beginPath(); for (let x = offsetX; x < canvas.width; x += gridSize) { ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); } for (let y = offsetY; y < canvas.height; y += gridSize) { ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); } ctx.stroke();
 }
 
@@ -2316,20 +2342,21 @@ function drawPersonBubble(p, c = ctx, noSelect = false, rola = '') {
   const isMale = (p.gender === 'M'); const isZena = (p.gender === 'F'); let bgColor = isMale ? '#dbeafe' : (isZena ? '#fce7f3' : '#f1f5f9'); let borderColor = isMale ? '#1e40af' : (isZena ? '#be185d' : '#64748b');
   if (isSelected) { c.beginPath(); c.roundRect(x - 4, y - 4, w + 8, h + 8, radius + 4); c.fillStyle = 'rgba(99, 102, 241, 0.3)'; c.fill(); }
   c.beginPath(); c.roundRect(x, y, w, h, radius); c.fillStyle = bgColor; c.fill(); c.lineWidth = isSelected ? 3.5 : 2.2; c.strokeStyle = borderColor; c.stroke();
-  const avatarCenterX = x + 34; const avatarCenterY = y + h / 2; const avatarRadius = 22;
-  c.save(); c.beginPath(); c.arc(avatarCenterX, avatarCenterY, avatarRadius, 0, Math.PI * 2); c.clip();
+  const ax = x + 11, ay = y + 11, aw = 46, ah = h - 22, ar = 9;
+  c.save(); c.beginPath(); c.roundRect(ax, ay, aw, ah, ar); c.clip();
   const mainPhoto = p.photos.find(ph => ph.isMain) || p.photos[0];
+  const phFill = isMale ? '#bfdbfe' : (isZena ? '#fbcfe8' : '#e2e8f0');
   if (mainPhoto && mainPhoto.data) {
     let img = cachedImages[mainPhoto.id];
     if (!img) { img = new Image(); img.src = mainPhoto.data; img.onload = () => drawTree(); cachedImages[mainPhoto.id] = img; }
     try {
-      // výrez „cover“: fotka sa nikdy nedeformuje, vyplní celý kruh a oreže sa to, čo presahuje
-      const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, d = avatarRadius * 2;
-      if (iw && ih) { const sc = Math.max(d / iw, d / ih), sw = d / sc, sh = d / sc; c.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, avatarCenterX - avatarRadius, avatarCenterY - avatarRadius, d, d); }
-    } catch { c.fillStyle = isMale ? '#bfdbfe' : (isZena ? '#fbcfe8' : '#e2e8f0'); c.fillRect(avatarCenterX - avatarRadius, avatarCenterY - avatarRadius, avatarRadius * 2, avatarRadius * 2); }
-  } else { c.fillStyle = isMale ? '#bfdbfe' : (isZena ? '#fbcfe8' : '#e2e8f0'); c.fillRect(avatarCenterX - avatarRadius, avatarCenterY - avatarRadius, avatarRadius * 2, avatarRadius * 2); c.fillStyle = borderColor; c.font = 'bold 15px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(isMale ? '♂' : (isZena ? '♀' : '?'), avatarCenterX, avatarCenterY); }
+      // výrez „cover“ do obdĺžnika so zaoblenými rohmi (ako na karte osoby): fotka sa nedeformuje, vyplní celý rám a presah sa oreže
+      const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+      if (iw && ih) { const sc = Math.max(aw / iw, ah / ih), sw = aw / sc, sh = ah / sc; c.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, ax, ay, aw, ah); }
+    } catch { c.fillStyle = phFill; c.fillRect(ax, ay, aw, ah); }
+  } else { c.fillStyle = phFill; c.fillRect(ax, ay, aw, ah); c.fillStyle = borderColor; c.font = 'bold 18px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(isMale ? '♂' : (isZena ? '♀' : '?'), ax + aw / 2, ay + ah / 2); }
   c.restore();
-  c.beginPath(); c.arc(avatarCenterX, avatarCenterY, avatarRadius, 0, Math.PI * 2); c.lineWidth = 1.5; c.strokeStyle = borderColor; c.stroke();
+  c.beginPath(); c.roundRect(ax, ay, aw, ah, ar); c.lineWidth = 1.5; c.strokeStyle = borderColor; c.stroke();
   const textLeft = x + 66;
 
   c.textAlign = 'left';
@@ -4960,7 +4987,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_v0XY.html
-const APP_VERSION = '03_12_2026_v02';
+const APP_VERSION = '05_12_2026_v03';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
@@ -5382,6 +5409,7 @@ window.addEventListener('keydown', e => {
 });
 
 setLanguage('sk');
+applyTheme();
 </script>
 
   <!-- Vejárový graf (D3.js) - modálne okno -->
@@ -7811,6 +7839,55 @@ async function generujDocxKnihu(vybraneRodySet = null) {
 input::placeholder, textarea::placeholder { color: #64748b !important; opacity: 1; }
 /* Kurzorové/základné texty vo formulároch */
 .text-\[9px\].text-slate-400, .text-\[10px\].text-slate-400, .text-\[11px\].text-slate-400 { color: #475569 !important; }
+
+/* ===== TMAVÝ REŽIM (body.theme-dark): ľavý panel, karta osoby, plátno, zápisník ===== */
+body.theme-dark #canvasBgTint { opacity: 1 !important; }
+body.theme-dark #canvasContainer { background-color: #0d131a; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) { background: #0f1822 !important; border-color: #223245 !important; color: #e2e8f0; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .bg-white { background-color: #162231 !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .bg-slate-50 { background-color: #121d2a !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .bg-slate-100 { background-color: #1b2a3b !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) :is(.border-slate-100,.border-slate-200) { border-color: #223245 !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .border-slate-300 { border-color: #2d4056 !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) :is(.text-slate-900,.text-slate-800,.text-slate-700) { color: #f1f5f9 !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .text-slate-600 { color: #cbd5e1 !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .text-slate-500 { color: #94a3b8 !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .text-slate-400 { color: #7b8ca3 !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) :is(.hover\:bg-slate-100,.hover\:bg-slate-50,.hover\:bg-white):hover { background-color: #1b2a3b !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .hover\:bg-slate-200:hover { background-color: #2a3b4f !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .hover\:text-slate-700:hover { color: #f1f5f9 !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .bg-orange-50 { background-color: rgba(249,115,22,.16) !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .hover\:bg-orange-100:hover { background-color: rgba(249,115,22,.26) !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .text-orange-700 { color: #fdba74 !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .border-orange-200 { border-color: rgba(249,115,22,.4) !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .bg-indigo-50 { background-color: rgba(99,102,241,.18) !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .hover\:bg-indigo-100:hover { background-color: rgba(99,102,241,.3) !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .text-indigo-700 { color: #a5b4fc !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) :is(.text-indigo-600,.text-indigo-500) { color: #818cf8 !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .border-indigo-200 { border-color: rgba(129,140,248,.4) !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) :is(.bg-amber-50,.bg-amber-100) { background-color: rgba(245,158,11,.16) !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) :is(.hover\:bg-amber-100,.hover\:bg-amber-200):hover { background-color: rgba(245,158,11,.28) !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) :is(.border-amber-200,.border-amber-300) { border-color: rgba(245,158,11,.4) !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) :is(.text-amber-900,.text-amber-800) { color: #fcd34d !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) :is(.text-amber-700,.text-amber-600) { color: #fbbf24 !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) :is(.text-emerald-600,.text-emerald-700) { color: #4ade80 !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .bg-blue-100 { background-color: rgba(59,130,246,.22) !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .text-blue-800 { color: #93c5fd !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .bg-pink-100 { background-color: rgba(236,72,153,.22) !important; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel) .text-pink-800 { color: #f9a8d4 !important; }
+body.theme-dark #searchInput { background-color: #162231 !important; border-color: #2d4056 !important; color: #e2e8f0 !important; }
+body.theme-dark #searchInput:focus { background-color: #1b2a3b !important; border-color: #818cf8 !important; }
+body.theme-dark #rodDiagramSelect option { background: #0f1822; color: #fdba74; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel,#notebookDock) .custom-scroll::-webkit-scrollbar-track { background: #0f1822; }
+body.theme-dark :is(#leftSidebar,#personDetailPanel,#notebookDock) .custom-scroll::-webkit-scrollbar-thumb { background: #2d4056; }
+body.theme-dark #canvasContainer :is(.bg-white\/95,.bg-white\/90) { background-color: rgba(22,34,49,.92) !important; border-color: #2d4056 !important; }
+body.theme-dark #canvasContainer :is(.text-slate-700,.text-slate-800) { color: #e2e8f0 !important; }
+body.theme-dark #canvasContainer :is(.text-slate-600,.text-slate-500) { color: #cbd5e1 !important; }
+body.theme-dark #canvasContainer .text-slate-400 { color: #94a3b8 !important; }
+body.theme-dark #notebookDock { background: rgba(15,24,34,.97) !important; border-color: #2d4056 !important; }
+body.theme-dark #notebookDock :is(.border-slate-200) { border-color: #2d4056 !important; }
+body.theme-dark #notebookDock .hover\:bg-slate-50:hover { background-color: #1b2a3b !important; }
+body.theme-dark #notebookDock textarea { background-color: #162231 !important; color: #e2e8f0 !important; border-color: #2d4056 !important; }
 </style>
 </body>
 </html>
