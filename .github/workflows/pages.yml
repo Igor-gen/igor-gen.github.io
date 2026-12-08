@@ -78,9 +78,7 @@ jobs:
         run: cp chat.html site/chat.html
 
       - name: Copy user manual to site
-        run: |
-          ls -la
-          cp navod.pdf site/navod.pdf
+        run: cp navod.pdf site/navod.pdf
 
       - uses: actions/configure-pages@v5
 
