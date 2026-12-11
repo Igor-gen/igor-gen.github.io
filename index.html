@@ -240,6 +240,7 @@
           <i class="ph-bold ph-plugs-connected"></i>
           <span id="sidebarDbHost" class="truncate font-mono"></span>
         </div>
+        <div id="accessBadge" class="hidden mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold"><i class="ph-bold ph-eye"></i><span data-i18n="accessReadOnly">Režim čítania</span></div>
       </div>
       <div class="flex items-center gap-1">
         <button onclick="toggleLeftSidebar()" class="md:hidden text-slate-400 hover:text-slate-700 p-2 rounded-lg hover:bg-slate-100 bg-slate-50">
@@ -259,12 +260,12 @@
       <div id="fileMenuPanel" class="hidden mt-2 p-2 bg-white border border-slate-200 rounded-xl shadow-lg space-y-1">
         <button onclick="closeFileMenu();document.getElementById('fileInput').click()" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-folder-open mr-2 text-indigo-600"></i><span data-i18n="menuOpenGdz">Otvoriť zložku Gedzip</span></button>
         <button onclick="closeFileMenu();otvorLokalnuZalohu()" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-database mr-2 text-amber-600"></i><span data-i18n="menuBackup">Otvoriť zálohu (backup)</span></button>
-        <button onclick="closeFileMenu();ulozLokalnuZalohu()" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-database mr-2 text-emerald-600"></i><span data-i18n="menuBackupSave">Uložiť zálohu (backup)</span></button>
-        <button onclick="closeFileMenu();saveGedzipTree()" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-floppy-disk mr-2 text-emerald-600"></i><span data-i18n="menuSaveGdz">Uložiť súbor Gedzip</span></button>
+        <button onclick="closeFileMenu();ulozLokalnuZalohu()" class="needs-export w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-database mr-2 text-emerald-600"></i><span data-i18n="menuBackupSave">Uložiť zálohu (backup)</span></button>
+        <button onclick="closeFileMenu();saveGedzipTree()" class="needs-export w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-floppy-disk mr-2 text-emerald-600"></i><span data-i18n="menuSaveGdz">Uložiť súbor Gedzip</span></button>
         <button id="btnAiInvestigative" onclick="closeFileMenu();spustiAiInvestigativu()" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-robot mr-2 text-indigo-600"></i><span data-i18n="menuAi">AI investigatíva</span></button>
         <button id="btnAiChat" onclick="closeFileMenu();spustiAiChat()" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-chats-circle mr-2 text-emerald-600"></i><span data-i18n="menuAiChat">ChatGPT investigatíva</span></button>
-        <button id="btnPdfBook" onclick="closeFileMenu();vytvorPdfKnihu()" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-book-open-text mr-2 text-amber-600"></i><span data-i18n="menuPdfBook">Vytvor PDF knihu</span></button>
-        <button id="btnDocxBook" onclick="closeFileMenu();vytvorDocxKnihu()" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-file-doc mr-2 text-emerald-700"></i><span>Editovateľná kniha (DOCX)</span></button>
+        <button id="btnPdfBook" onclick="closeFileMenu();vytvorPdfKnihu()" class="needs-export w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-book-open-text mr-2 text-amber-600"></i><span data-i18n="menuPdfBook">Vytvor PDF knihu</span></button>
+        <button id="btnDocxBook" onclick="closeFileMenu();vytvorDocxKnihu()" class="needs-export w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-file-doc mr-2 text-emerald-700"></i><span>Editovateľná kniha (DOCX)</span></button>
         <div id="adminMenuSection" class="hidden pt-1 mt-1 border-t border-slate-200">
           <button id="btnInviteUser" onclick="closeFileMenu();inviteGenealogyUser()" class="w-full text-left px-3 py-2 rounded-lg text-xs hover:bg-slate-100"><i class="ph ph-envelope-simple mr-2 text-emerald-600"></i><span data-i18n="menuInvite">Pozvať používateľa</span></button>
         </div>
@@ -276,10 +277,10 @@
     </div>
 
     <div class="p-3.5 space-y-2 border-b border-slate-100">
-      <button onclick="openPersonEditor(null)" class="w-full py-2 sm:py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition">
+      <button onclick="openPersonEditor(null)" class="needs-write w-full py-2 sm:py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition">
         <i class="ph-bold ph-user-plus text-sm"></i> <span data-i18n="btnAddPerson">Pridať osobu</span>
       </button>
-      <button id="btnSaveServerSidebar" onclick="saveToServer()" class="w-full py-2 sm:py-2.5 px-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition">
+      <button id="btnSaveServerSidebar" onclick="saveToServer()" class="needs-write w-full py-2 sm:py-2.5 px-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition">
         <i class="ph-bold ph-cloud-arrow-up text-sm"></i> <span data-i18n="btnSaveServer">Zapísať na server (SQL)</span>
       </button>
       <div class="grid grid-cols-1 gap-1.5 pt-1">
@@ -301,8 +302,8 @@
         <button onclick="zoomCanvas(1.2)" class="p-1 sm:p-1.5 rounded hover:bg-slate-200"><i class="ph-bold ph-magnifying-glass-plus"></i></button>
         <button onclick="zoomCanvas(0.8)" class="p-1 sm:p-1.5 rounded hover:bg-slate-200"><i class="ph-bold ph-magnifying-glass-minus"></i></button>
         <button onclick="fitTreeToView()" class="p-1 sm:p-1.5 rounded hover:bg-slate-200 text-indigo-600"><i class="ph-bold ph-corners-out"></i></button>
-        <button id="btnUndo" onclick="undoAction()" title="Undo (Ctrl+Z)" class="p-1 sm:p-1.5 rounded hover:bg-slate-200"><i class="ph-bold ph-arrow-counter-clockwise"></i></button>
-        <button id="btnRedo" onclick="redoAction()" title="Redo (Ctrl+Y)" class="p-1 sm:p-1.5 rounded hover:bg-slate-200"><i class="ph-bold ph-arrow-clockwise"></i></button>
+        <button id="btnUndo" onclick="undoAction()" title="Undo (Ctrl+Z)" class="needs-write p-1 sm:p-1.5 rounded hover:bg-slate-200"><i class="ph-bold ph-arrow-counter-clockwise"></i></button>
+        <button id="btnRedo" onclick="redoAction()" title="Redo (Ctrl+Y)" class="needs-write p-1 sm:p-1.5 rounded hover:bg-slate-200"><i class="ph-bold ph-arrow-clockwise"></i></button>
       </div>
     </div>
 
@@ -409,7 +410,7 @@
         <button onclick="hrebenNastavKoren(currentSelectedPersonId)" title="Zobraziť rodokmeň od tejto osoby (koreň)" data-i18n-title="tRootFromPerson" class="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 rounded-lg">
           <i class="ph-bold ph-tree-structure text-base"></i>
         </button>
-        <button onclick="openPersonEditor(currentSelectedPersonId)" class="px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 flex items-center gap-1">
+        <button onclick="openPersonEditor(currentSelectedPersonId)" class="needs-write px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 flex items-center gap-1">
           <i class="ph-bold ph-pencil-simple"></i> <span data-i18n="btnEdit">Upraviť</span>
         </button>
         <button id="btnLinkCandidate" onclick="openLinkDialog(currentSelectedPersonId)" class="hidden px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-lg bg-orange-500 hover:bg-orange-600 text-white flex items-center gap-1" title="Prepojiť túto vetvu s existujúcim rodokmeňom" data-i18n-title="btnLinkTree">
@@ -478,7 +479,7 @@
       <div class="bg-slate-50 rounded-2xl p-2.5 sm:p-3 border border-slate-100">
         <div class="text-[10px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 flex items-center justify-between">
           <span class="flex items-center gap-1"><i class="ph-bold ph-book-open-text text-indigo-600"></i> <span data-i18n="sectStory">Príbeh</span></span>
-          <button type="button" onclick="editStoryOnCard(currentSelectedPersonId)" class="text-slate-400 hover:text-indigo-600 transition p-1 rounded-lg hover:bg-indigo-50" data-i18n-title="storyEditTitle" title="Upraviť príbeh osoby">
+          <button type="button" onclick="editStoryOnCard(currentSelectedPersonId)" class="needs-write text-slate-400 hover:text-indigo-600 transition p-1 rounded-lg hover:bg-indigo-50" data-i18n-title="storyEditTitle" title="Upraviť príbeh osoby">
             <i class="ph-bold ph-pencil-simple text-xs"></i>
           </button>
         </div>
@@ -682,6 +683,34 @@
   </div>
 </div>
 
+<!-- POZVÁNKA: e-mail + prístupové právo -->
+<div id="inviteModal" class="fixed inset-0 z-[107] bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+  <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+    <div class="px-5 py-4 border-b border-slate-100 bg-slate-50 flex items-center gap-2">
+      <div class="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white"><i class="ph-bold ph-envelope-simple text-lg"></i></div>
+      <h3 class="text-base sm:text-lg font-bold text-slate-800" data-i18n="invModalTitle">Pozvať používateľa</h3>
+    </div>
+    <div class="p-5 space-y-4 text-sm">
+      <div>
+        <label for="inviteEmail" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1" data-i18n="invEmailLbl">E-mailová adresa</label>
+        <input type="email" id="inviteEmail" autocomplete="off" placeholder="meno@priklad.sk" class="w-full p-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+      </div>
+      <div>
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1" data-i18n="invAccessLbl">Prístupové právo</div>
+        <div class="space-y-2">
+          <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer"><input type="radio" name="inviteAccess" value="read" class="mt-1 accent-indigo-600"><span><b class="block text-slate-800" data-i18n="invReadTitle">Len čítanie</b><span class="block text-xs text-slate-500" data-i18n="invReadDesc"></span></span></label>
+          <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer"><input type="radio" name="inviteAccess" value="write" class="mt-1 accent-indigo-600"><span><b class="block text-slate-800" data-i18n="invWriteTitle">Čítanie a zápis</b><span class="block text-xs text-slate-500" data-i18n="invWriteDesc"></span></span></label>
+        </div>
+      </div>
+      <div id="inviteError" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs"></div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" id="inviteCancelBtn" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm" data-i18n="btnCancel">Zrušiť</button>
+        <button type="button" id="inviteSendBtn" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm" data-i18n="invSendBtn">Odoslať pozvánku</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- O APLIKÁCII -->
 <div id="aboutModal" class="fixed inset-0 z-[105] bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4" onclick="if(event.target===this)closeAboutModal()">
   <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200">
@@ -869,7 +898,7 @@ document.getElementById('btnConfirmOk').addEventListener('click', () => {
 const i18n = {
   sk: {
     pageTitle: "Genealogy - Rodokmeň",
-    menuAbout: "O aplikácii", aboutVersion: "Verzia aplikácie", aboutContact: "Kontakt na administrátora", aboutManual: "Stiahnuť návod", menuTheme: "Tmavý režim",
+    menuAbout: "O aplikácii", aboutVersion: "Verzia aplikácie", aboutContact: "Kontakt na administrátora", aboutManual: "Stiahnuť návod", menuTheme: "Tmavý režim", accessReadOnly: "Režim čítania", accessDenied: "Na túto akciu nemáte oprávnenie. Váš účet môže byť v režime čítania – obráťte sa na správcu.", invModalTitle: "Pozvať používateľa", invEmailLbl: "E-mailová adresa", invAccessLbl: "Prístupové právo", invReadTitle: "Len čítanie", invReadDesc: "Vidí rodokmeň, fotografie a dokumenty. Nemôže upravovať údaje ani vytvárať knihy a exporty.", invWriteTitle: "Čítanie a zápis", invWriteDesc: "Môže pridávať, upravovať a mazať údaje a zapisovať ich na server.", invSendBtn: "Odoslať pozvánku", invPickAccess: "Vyberte prístupové právo.",
     familyPrefix: "Rodina",
     srcTitle: "Aktuálny zdroj údajov",
     menuLbl: "Menu",
@@ -955,7 +984,7 @@ const i18n = {
   },
   cs: {
     pageTitle: "Genealogy - Rodokmen",
-    menuAbout: "O aplikaci", aboutVersion: "Verze aplikace", aboutContact: "Kontakt na administrátora", aboutManual: "Stáhnout návod", menuTheme: "Tmavý režim",
+    menuAbout: "O aplikaci", aboutVersion: "Verze aplikace", aboutContact: "Kontakt na administrátora", aboutManual: "Stáhnout návod", menuTheme: "Tmavý režim", accessReadOnly: "Režim čtení", accessDenied: "K této akci nemáte oprávnění. Váš účet může být v režimu čtení – obraťte se na správce.", invModalTitle: "Pozvat uživatele", invEmailLbl: "E-mailová adresa", invAccessLbl: "Přístupové právo", invReadTitle: "Pouze čtení", invReadDesc: "Vidí rodokmen, fotografie a dokumenty. Nemůže upravovat údaje ani vytvářet knihy a exporty.", invWriteTitle: "Čtení a zápis", invWriteDesc: "Může přidávat, upravovat a mazat údaje a zapisovat je na server.", invSendBtn: "Odeslat pozvánku", invPickAccess: "Vyberte přístupové právo.",
     familyPrefix: "Rodina",
     srcTitle: "Aktuální zdroj údajů",
     menuLbl: "Menu",
@@ -1030,7 +1059,7 @@ const i18n = {
   },
   en: {
     pageTitle: "Genealogy - Family Tree",
-    menuAbout: "About", aboutVersion: "App version", aboutContact: "Administrator contact", aboutManual: "Download manual", menuTheme: "Dark mode",
+    menuAbout: "About", aboutVersion: "App version", aboutContact: "Administrator contact", aboutManual: "Download manual", menuTheme: "Dark mode", accessReadOnly: "Read-only mode", accessDenied: "You do not have permission for this action. Your account may be in read-only mode – contact the administrator.", invModalTitle: "Invite user", invEmailLbl: "E-mail address", invAccessLbl: "Access level", invReadTitle: "Read only", invReadDesc: "Can see the tree, photos and documents. Cannot edit data or create books and exports.", invWriteTitle: "Read and write", invWriteDesc: "Can add, edit and delete data and write it to the server.", invSendBtn: "Send invitation", invPickAccess: "Choose an access level.",
     familyPrefix: "Family",
     srcTitle: "Current data source",
     menuLbl: "Menu",
@@ -1105,7 +1134,7 @@ const i18n = {
   },
   de: {
     pageTitle: "Genealogy - Stammbaum",
-    menuAbout: "Über die App", aboutVersion: "App-Version", aboutContact: "Administrator-Kontakt", aboutManual: "Anleitung herunterladen", menuTheme: "Dunkler Modus",
+    menuAbout: "Über die App", aboutVersion: "App-Version", aboutContact: "Administrator-Kontakt", aboutManual: "Anleitung herunterladen", menuTheme: "Dunkler Modus", accessReadOnly: "Lesemodus", accessDenied: "Für diese Aktion fehlt Ihnen die Berechtigung. Ihr Konto ist möglicherweise im Lesemodus – wenden Sie sich an den Administrator.", invModalTitle: "Benutzer einladen", invEmailLbl: "E-Mail-Adresse", invAccessLbl: "Zugriffsrecht", invReadTitle: "Nur lesen", invReadDesc: "Sieht Stammbaum, Fotos und Dokumente. Kann keine Daten bearbeiten und keine Bücher oder Exporte erstellen.", invWriteTitle: "Lesen und schreiben", invWriteDesc: "Kann Daten hinzufügen, bearbeiten und löschen und auf den Server schreiben.", invSendBtn: "Einladung senden", invPickAccess: "Wählen Sie ein Zugriffsrecht.",
     familyPrefix: "Familie",
     srcTitle: "Aktuelle Datenquelle",
     menuLbl: "Menü",
@@ -2524,7 +2553,7 @@ function selectPerson(personId, openPanel = true) {
     if (!p.notes || p.notes.length === 0) { notesEl.innerHTML = `<span class="text-slate-400 italic">${t('tNoNotes')}</span>`; }
     else {
       p.notes.forEach((note, idx) => {
-        notesEl.innerHTML += `<div class="flex items-start justify-between gap-2 border-b border-slate-200/50 py-1.5 last:border-0"><span class="rich-notes break-words flex-1">${renderNoteHtml(note)}</span><button type="button" onclick="editNoteOnCard('${p.id}', ${idx})" class="shrink-0 text-slate-400 hover:text-indigo-600 transition p-1 rounded-lg hover:bg-indigo-50" title="${t('noteEditTitle')}"><i class="ph-bold ph-pencil-simple"></i></button></div>`;
+        notesEl.innerHTML += `<div class="flex items-start justify-between gap-2 border-b border-slate-200/50 py-1.5 last:border-0"><span class="rich-notes break-words flex-1">${renderNoteHtml(note)}</span><button type="button" onclick="editNoteOnCard('${p.id}', ${idx})" class="needs-write shrink-0 text-slate-400 hover:text-indigo-600 transition p-1 rounded-lg hover:bg-indigo-50" title="${t('noteEditTitle')}"><i class="ph-bold ph-pencil-simple"></i></button></div>`;
       });
     }
   }
@@ -2630,6 +2659,7 @@ function openNoteRichEditor(initial, onSave) {
 
 // --- Ceruzka na karte osoby: otvorí rovnaké okno rich-text editora ---
 function editNoteOnCard(personId, idx) {
+  if (!guardWrite()) return;
   const p = treeData.persons[personId]; if (!p || !Array.isArray(p.notes) || idx < 0 || idx >= p.notes.length) return;
   openNoteRichEditor(p.notes[idx], html => {
     pushUndoSnapshot();
@@ -2817,6 +2847,7 @@ function openStoryRichEditor(initial, onSave) {
 }
 
 function editStoryOnCard(personId) {
+  if (!guardWrite()) return;
   const p = treeData.persons[personId]; if (!p) return;
   openStoryRichEditor(p.story || '', html => {
     pushUndoSnapshot();
@@ -2988,7 +3019,7 @@ function updateRecentListUI() {
     const p = treeData.persons[id];
     if (p) {
       const isMale = p.gender === 'M';
-      container.innerHTML += `<div onclick="selectPerson('${p.id}')" class="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 cursor-pointer flex items-center justify-between transition"><div class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full flex-shrink-0 ${isMale ? 'bg-blue-500' : (p.gender === 'F' ? 'bg-pink-500' : 'bg-slate-400')}"></span><div class="truncate"><p class="text-[10px] sm:text-xs font-semibold text-slate-800 truncate">${esc(p.firstName)} ${esc(p.lastName)}</p><p class="text-[9px] sm:text-[10px] text-slate-400 truncate">${esc(p.birthDate || '?')}</p></div></div><div class="flex items-center gap-1 flex-shrink-0"><button onclick="event.stopPropagation(); centerOnPerson('${p.id}')" class="text-slate-400 hover:text-indigo-600 p-1.5 rounded-lg hover:bg-white"><i class="ph-bold ph-crosshair text-sm"></i></button><button onclick="event.stopPropagation(); openPersonEditor('${p.id}')" class="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-white"><i class="ph-bold ph-pencil-simple text-xs"></i></button></div></div>`;
+      container.innerHTML += `<div onclick="selectPerson('${p.id}')" class="p-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 cursor-pointer flex items-center justify-between transition"><div class="flex items-center gap-2 truncate"><span class="w-2.5 h-2.5 rounded-full flex-shrink-0 ${isMale ? 'bg-blue-500' : (p.gender === 'F' ? 'bg-pink-500' : 'bg-slate-400')}"></span><div class="truncate"><p class="text-[10px] sm:text-xs font-semibold text-slate-800 truncate">${esc(p.firstName)} ${esc(p.lastName)}</p><p class="text-[9px] sm:text-[10px] text-slate-400 truncate">${esc(p.birthDate || '?')}</p></div></div><div class="flex items-center gap-1 flex-shrink-0"><button onclick="event.stopPropagation(); centerOnPerson('${p.id}')" class="text-slate-400 hover:text-indigo-600 p-1.5 rounded-lg hover:bg-white"><i class="ph-bold ph-crosshair text-sm"></i></button><button onclick="event.stopPropagation(); openPersonEditor('${p.id}')" class="needs-write text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-white"><i class="ph-bold ph-pencil-simple text-xs"></i></button></div></div>`;
     }
   });
 }
@@ -3004,6 +3035,7 @@ function switchEditTab(tab) {
 }
 
 function openPersonEditor(personId) {
+  if (!guardWrite()) return;
   const modal = document.getElementById('personEditModal'); const isNew = !personId || !treeData.persons[personId];
   document.getElementById('modalTitle').innerText = isNew ? t('tNewPerson') : t('tEditPerson');
   document.getElementById('editPersonId').value = isNew ? "" : personId; document.getElementById('btnDeletePerson').style.display = isNew ? "none" : "flex";
@@ -3520,6 +3552,7 @@ function savePersonForm(e) {
 // Kandidát sa naviaže na existujúcu (ne-kandidátsku) osobu ako partner, rodič alebo dieťa;
 // potom sa celej prepojenej vetve zruší príznak candidate → objaví sa v hlavnom diagrame.
 function openLinkDialog(personId) {
+  if (!guardWrite()) return;
   const c = treeData.persons[personId]; if (!c || !c.candidate) return;
   document.getElementById('linkCandName').innerText = `${c.title ? c.title + ' ' : ''}${c.firstName} ${c.lastName}`.trim();
   const sel = document.getElementById('linkTargetSelect');
@@ -3827,6 +3860,7 @@ function showDocumentsList() {
 }
 
 async function saveGedzipTree() {
+  if (!guardWrite()) return;
   if (treeSource === 'server') {
     if (hydratePromise) { showToast(t('msgAttWait'), 'info'); try { await hydratePromise; } catch (e) {} }
     let missing = 0;
@@ -3969,7 +4003,7 @@ async function ensureClerkReady() {
           runDbAction(mode);
         }
       } else {
-        isAdmin = false; adminCheckedFor = null; updateAdminMenuUI();
+        isAdmin = false; USER_ACCESS = null; adminCheckedFor = null; updateAdminMenuUI();
         if (typeof window.hideChatIframe === 'function') window.hideChatIframe();
       }
     });
@@ -3980,15 +4014,26 @@ async function ensureClerkReady() {
 
 // Tlačidlo „Pozvať používateľa“ v menu sa zobrazí iba administrátorovi (rolu overuje backend).
 let isAdmin = false;
+// Prístupové právo prihláseného používateľa: 'read' = len čítanie, 'write' = čítanie a zápis, null = zatiaľ nezistené.
+// Používateľ bez nastaveného práva dostane zápis (server vracia 'write'). Skutočnú ochranu vynucuje server; toto len upravuje rozhranie.
+let USER_ACCESS = null;
+function isReadOnly() { return USER_ACCESS === 'read' && !isAdmin; }
+function applyAccessUI() {
+  const ro = isReadOnly();
+  document.body.classList.toggle('access-read', ro);
+  const b = document.getElementById('accessBadge'); if (b) b.classList.toggle('hidden', !ro);
+}
+function guardWrite() { if (isReadOnly()) { showToast(t('accessDenied'), 'error'); return false; } return true; }
 let adminCheckedFor = null;
 function updateAdminMenuUI() {
   const el = document.getElementById('adminMenuSection');
   if (el) el.classList.toggle('hidden', !isAdmin);
+  applyAccessUI();
 }
 async function checkAdminRole() {
   try {
     if (!isBackendConfigured() || !window.Clerk || !window.Clerk.isSignedIn || !window.Clerk.session) {
-      isAdmin = false; adminCheckedFor = null; updateAdminMenuUI(); return;
+      isAdmin = false; USER_ACCESS = null; adminCheckedFor = null; updateAdminMenuUI(); return;
     }
     const sid = window.Clerk.session.id;
     if (adminCheckedFor === sid) return;
@@ -4000,7 +4045,8 @@ async function checkAdminRole() {
     });
     const data = await res.json().catch(() => ({}));
     isAdmin = res.ok && data.role === 'admin';
-  } catch (e) { isAdmin = false; adminCheckedFor = null; }
+    USER_ACCESS = res.ok ? (data.access === 'read' ? 'read' : 'write') : null;
+  } catch (e) { isAdmin = false; USER_ACCESS = null; adminCheckedFor = null; }
   updateAdminMenuUI();
 }
 
@@ -4025,20 +4071,40 @@ async function inviteGenealogyUser() {
     const roleData = await roleRes.json().catch(() => ({}));
     if (roleRes.status === 403) throw new Error(t('invAdminOnly'));
     if (!roleRes.ok || roleData.role !== 'admin') throw new Error(roleData.error || t('invAdminFail'));
-    const email = window.prompt(t('invPrompt'));
-    if (email === null) return;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) throw new Error(t('invBadEmail'));
+    const picked = await askInviteDetails();
+    if (!picked) return;
     const inviteRes = await fetch(base + '/api/invitations', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ emailAddress: email.trim() }), cache: 'no-store'
+      body: JSON.stringify({ emailAddress: picked.email, access: picked.access }), cache: 'no-store'
     });
     const inviteData = await inviteRes.json().catch(() => ({}));
     if (!inviteRes.ok) throw new Error(inviteData.error || t('invFail'));
-    alert(t('invSent').replace('{E}', email.trim()));
+    alert(t('invSent').replace('{E}', picked.email) + '\n\n' + t('invAccessLbl') + ': ' + t(picked.access === 'read' ? 'invReadTitle' : 'invWriteTitle'));
   } catch (err) {
     alert(err && err.message ? err.message : t('invFail'));
   }
+}
+
+// Okno pozvánky: e-mail a povinný výber práva (Len čítanie / Čítanie a zápis)
+function askInviteDetails() {
+  return new Promise(resolve => {
+    const m = document.getElementById('inviteModal');
+    const em = document.getElementById('inviteEmail'), er = document.getElementById('inviteError');
+    em.value = ''; er.classList.add('hidden');
+    m.querySelectorAll('input[name="inviteAccess"]').forEach(r => { r.checked = false; });
+    const done = v => { m.classList.add('hidden'); resolve(v); };
+    m.onclick = e => { if (e.target === m) done(null); };
+    document.getElementById('inviteCancelBtn').onclick = () => done(null);
+    document.getElementById('inviteSendBtn').onclick = () => {
+      const email = em.value.trim();
+      const sel = m.querySelector('input[name="inviteAccess"]:checked');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { er.textContent = t('invBadEmail'); er.classList.remove('hidden'); return; }
+      if (!sel) { er.textContent = t('invPickAccess'); er.classList.remove('hidden'); return; }
+      done({ email: email, access: sel.value });
+    };
+    m.classList.remove('hidden'); em.focus();
+  });
 }
 
 async function getClerkSession() {
@@ -4188,7 +4254,7 @@ async function backendError(res, authMsgKey) {
     console.warn('Backend vrátil 401:', res.url, detail);
     err = new Error(t(authMsgKey) + (detail ? ' [' + detail + ']' : ''));
   }
-  else if (res.status === 403) err = new Error(t('msgDbErrForbidden'));
+  else if (res.status === 403) err = new Error(t('accessDenied'));
   else if (res.status === 429) err = new Error(t('msgDbErrRate'));
   else if (res.status === 413) err = new Error(t('msgDbTooLarge'));
   else {
@@ -4881,6 +4947,7 @@ async function putTreeDataOnce(session) {
 
 
 async function saveToServer() {
+  if (!guardWrite()) return;
   if (treeSource !== 'server') { showToast(t('msgLocalNoServer'), 'error'); return; }
   if (!dbConnection) { openDbModal('save'); return; }
   if (dbBusy) return;
@@ -4987,7 +5054,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_v0XY.html
-const APP_VERSION = '05_12_2026_v03';
+const APP_VERSION = '09_12_2026_v04';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
@@ -5344,6 +5411,7 @@ function fanSetGens(v) {
 }
 
 async function saveFanChartPdf() {
+  if (!guardWrite()) return;
   if (!window.jspdf || !window.jspdf.jsPDF) { showToast(t('fanNoPdf'), 'error'); return; }
   const svgEl = document.getElementById('fanSvg'); if (!svgEl || !FAN.rootId) return;
   loaderZaciatok(t('msgPrepPdf'));
@@ -5457,7 +5525,7 @@ applyTheme();
         <button onclick="fanChartGoBack()" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#d2b48c] text-[#4a3420] text-sm font-semibold flex items-center gap-3">
           <i class="ph-bold ph-arrow-left text-lg"></i> <span data-i18n="fanBack">Späť o jeden krok</span>
         </button>
-        <button onclick="saveFanChartPdf()" class="w-full text-left px-3 py-2 rounded-lg hover:bg-[#d2b48c] text-[#4a3420] text-sm font-semibold flex items-center gap-3">
+        <button onclick="saveFanChartPdf()" class="needs-export w-full text-left px-3 py-2 rounded-lg hover:bg-[#d2b48c] text-[#4a3420] text-sm font-semibold flex items-center gap-3">
           <i class="ph-bold ph-file-pdf text-lg"></i> <span data-i18n="fanSavePdf">Uložiť PDF</span>
         </button>
       </div>
@@ -6038,6 +6106,7 @@ function vygenerujSqlDump() {
 /* Uloží rodokmeň do adresára lokálnej zálohy (genealogy.sql + igor-gen-media + igor-gen-docs).
    Používa File System Access API (Chrome/Edge); v iných prehliadačoch ponúkne ZIP na stiahnutie. */
 async function ulozLokalnuZalohu() {
+  if (!guardWrite()) return;
   if (!treeData || !Object.keys(treeData.persons || {}).length) { showToast(t('bkpNoTree'), 'error'); return; }
   loaderZaciatok(t('bkpSaving'));
   try {
@@ -6387,12 +6456,14 @@ function applyUndoRedo(json, msgOk) {
 }
 
 function undoAction() {
+  if (!guardWrite()) return;
   if (!undoStack.length) { showToast(undoMsg('noUndo'), 'error'); return; }
   redoStack.push(JSON.stringify(treeData));
   applyUndoRedo(undoStack.pop(), undoMsg('undo'));
 }
 
 function redoAction() {
+  if (!guardWrite()) return;
   if (!redoStack.length) { showToast(undoMsg('noRedo'), 'error'); return; }
   undoStack.push(JSON.stringify(treeData));
   applyUndoRedo(redoStack.pop(), undoMsg('redo'));
@@ -7210,6 +7281,7 @@ function pdfBookTocMaxW(dvaStlpce) {
 
 // ---- Ponuka výberu rodov pred vytvorením PDF knihy ----
 function vytvorPdfKnihu() {
+  if (!guardWrite()) return;
   try { closeFileMenu(); } catch (e) {}
   if (!window.jspdf || !window.jspdf.jsPDF) { showToast(t('fanNoPdf') || 'PDF knižnica nie je načítaná.', 'error'); return; }
   if (!Object.keys(treeData.persons || {}).length) { showToast(t('bkpNoTree'), 'error'); return; }
@@ -7475,6 +7547,7 @@ async function docxBookFitImage(bytes, maxWidth = 105, maxHeight = 136) {
 }
 
 function vytvorDocxKnihu() {
+  if (!guardWrite()) return;
   try { closeFileMenu(); } catch (e) {}
   if (!Object.keys(treeData.persons || {}).length) { showToast(t('bkpNoTree'), 'error'); return; }
   const rody = pdfBookZoznamRodov();
@@ -7888,6 +7961,8 @@ body.theme-dark #notebookDock { background: rgba(15,24,34,.97) !important; borde
 body.theme-dark #notebookDock :is(.border-slate-200) { border-color: #2d4056 !important; }
 body.theme-dark #notebookDock .hover\:bg-slate-50:hover { background-color: #1b2a3b !important; }
 body.theme-dark #notebookDock textarea { background-color: #162231 !important; color: #e2e8f0 !important; border-color: #2d4056 !important; }
+/* ===== REŽIM ČÍTANIA: skrytie úprav a exportov ===== */
+body.access-read .needs-write, body.access-read .needs-export, body.access-read #btnLinkCandidate { display: none !important; }
 </style>
 </body>
 </html>
