@@ -1,4 +1,6 @@
+
 name: Deploy to GitHub Pages
+
 on:
   push:
     branches: [main]
@@ -19,6 +21,7 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
       - uses: actions/checkout@v4
 
@@ -60,15 +63,12 @@ jobs:
           assert placeholder in html, placeholder + ' sa v index.html nenašiel'
           html = html.replace(placeholder, os.environ['BACKEND_URL'].strip())
 
-          # Náhrada Tailwind Play CDN statickým CSS (zdrojový index.html v repu zostáva bez zmeny)
           css = open('tw-build/tailwind.css', encoding='utf-8').read()
           style = '<style>\n' + css + '\n</style>\n'
           cdn_re = re.compile(r'[ \t]*<script src="https://cdn\.tailwindcss\.com"></script>\s*')
           cfg_re = re.compile(r'[ \t]*<script>\s*tailwind\.config\s*=\s*\{.*?\}\s*</script>\s*', re.DOTALL)
           m = cdn_re.search(html)
           assert m, 'Tailwind CDN script sa v index.html nenašiel - over zdrojový súbor'
-          # vloženie CSS krájaním reťazca (nie re.sub) – minifikované CSS obsahuje
-          # spätné lomítka, ktoré by re.sub chytil ako odkazy na regulárne skupiny
           html = html[:m.start()] + style + html[m.end():]
           html = cfg_re.sub('', html, count=1)
           open('site/index.html', 'w', encoding='utf-8').write(html)
@@ -82,7 +82,7 @@ jobs:
 
       - uses: actions/configure-pages@v5
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: site
 
