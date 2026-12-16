@@ -4550,8 +4550,38 @@ function storyPlain(html) {
 
 function slimFile(f) { return { id: f.id, name: f.name, type: f.type, isMain: !!f.isMain, caption: f.caption || '', key: f.key, mime: f.mime || '', size: f.size || 0, thumb: (f.thumb && !f.thumbSent) ? f.thumb : '' }; }
 
-// Pri bežnom načítaní sa originály médií neťahajú. Stiahnu sa až pri zobrazení,
-// stiahnutí alebo exporte; vždy najprv z IndexedDB cache.
+// Pri bežnom načítaní sa originály médií neťahajú. Výnimkou sú malé portrétové
+// náhľady osôb v diagramových bublinách: tie musia byť viditeľné hneď po otvorení.
+// Ak starší záznam náhľad ešte nemá, vytvorí sa z originálu; originál sa uloží do
+// IndexedDB, takže na tomto zariadení sa pri ďalšom otvorení už z B2 nesťahuje.
+async function hydrateDiagramPortraits(treeRef) {
+  const portraits = [];
+  Object.values(treeRef.persons || {}).forEach(p => {
+    const photo = (p.photos || []).find(ph => ph.isMain) || (p.photos || [])[0];
+    if (photo && !photo.thumb && (photo.key || photo.data)) portraits.push({ p, photo });
+  });
+  if (!portraits.length) return;
+  let idx = 0;
+  const worker = async () => {
+    while (idx < portraits.length && treeRef === treeData) {
+      const item = portraits[idx++];
+      try {
+        await ensurePhotoThumb(item.photo);
+        if (treeRef !== treeData) return;
+        // Po doplnení náhľadu sa obnoví diagram aj karta aktuálne vybratej osoby.
+        drawTree();
+        if (currentSelectedPersonId === item.p.id) vykresliAvatarKarty(item.p);
+      } catch (e) { console.warn('Portrét sa nepodarilo načítať:', item.p.id, e); }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  if (treeRef === treeData) {
+    drawTree();
+    const selected = treeData.persons[currentSelectedPersonId];
+    if (selected) vykresliAvatarKarty(selected);
+  }
+}
+
 async function hydrateFiles(session, full = false) {
   const treeRef = treeData;
   const activeKeys = new Set();
@@ -4560,10 +4590,11 @@ async function hydrateFiles(session, full = false) {
     if (!f.key) return;
     activeKeys.add(f.key); allFiles.push(f);
   }));
-  // Pri bežnom otvorení sa iba odstránia položky, ktoré už v aktuálnom rodokmeni nie sú.
-  // Originály fotografií a dokumentov sa nikdy nehromadne nesťahujú.
+  // Pri bežnom otvorení sa odstránia vymazané súbory z cache a načítajú sa iba
+  // portrétové náhľady potrebné pre bubliny diagramu – nie ostatné fotografie/dokumenty.
   if (treeRef === treeData) await mediaCachePrune(activeKeys);
   if (treeRef === treeData) { drawTree(); const vp = treeData.persons[currentSelectedPersonId]; if (vp) vykresliAvatarKarty(vp); }
+  if (treeRef === treeData) await hydrateDiagramPortraits(treeRef);
   if (!full || !allFiles.length) return;
 
   // Plné načítanie sa používa výhradne pri exporte GEDZIP, ktorý potrebuje všetky binárne súbory.
@@ -5199,7 +5230,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '16_12_2026_V05';
+const APP_VERSION = '16_12_2026_V06';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
