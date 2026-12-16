@@ -2375,9 +2375,10 @@ function drawPersonBubble(p, c = ctx, noSelect = false, rola = '') {
   c.save(); c.beginPath(); c.roundRect(ax, ay, aw, ah, ar); c.clip();
   const mainPhoto = p.photos.find(ph => ph.isMain) || p.photos[0];
   const phFill = isMale ? '#bfdbfe' : (isZena ? '#fbcfe8' : '#e2e8f0');
-  if (mainPhoto && mainPhoto.data) {
+  const mainPhotoSrc = mainPhoto && (mainPhoto.thumb || mainPhoto.data);
+  if (mainPhoto && mainPhotoSrc) {
     let img = cachedImages[mainPhoto.id];
-    if (!img) { img = new Image(); img.src = mainPhoto.data; img.onload = () => drawTree(); cachedImages[mainPhoto.id] = img; }
+    if (!img || img.__src !== mainPhotoSrc) { img = new Image(); img.__src = mainPhotoSrc; img.src = mainPhotoSrc; img.onload = () => drawTree(); cachedImages[mainPhoto.id] = img; }
     try {
       // výrez „cover“ do obdĺžnika so zaoblenými rohmi (ako na karte osoby): fotka sa nedeformuje, vyplní celý rám a presah sa oreže
       const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
@@ -2452,10 +2453,11 @@ function vykresliAvatarKarty(p) {
   const linkBtn = document.getElementById('btnLinkCandidate'); if (linkBtn) linkBtn.classList.toggle('hidden', !p.candidate);
   const isMale = (p.gender === 'M');
   const mainPhoto = (p.photos || []).find(ph => ph.isMain) || (p.photos || [])[0];
-  if (mainPhoto && mainPhoto.data) {
+  const avatarSrc = mainPhoto && (mainPhoto.thumb || mainPhoto.data);
+  if (mainPhoto && avatarSrc) {
     avatarContainer.innerHTML = '';
     const im = document.createElement('img');
-    im.src = mainPhoto.data; im.alt = p.firstName || '';
+    im.src = avatarSrc; im.alt = p.firstName || '';
     im.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
     avatarContainer.appendChild(im);
   } else { avatarContainer.innerHTML = `<i class="ph-bold ph-user text-4xl ${isMale ? 'text-blue-500' : (p.gender === 'F' ? 'text-pink-500' : 'text-slate-400')}"></i>`; }
@@ -3225,7 +3227,8 @@ function updateSpouseRowAvatar(selectEl) {
   const row = selectEl.closest('.spouse-row'); const preview = row.querySelector('.spouse-avatar-preview'); const partnerId = selectEl.value;
   if (!partnerId || !treeData.persons[partnerId]) { preview.innerHTML = `<i class="ph-bold ph-user text-slate-400"></i>`; return; }
   const partner = treeData.persons[partnerId]; const mainPhoto = partner.photos.find(ph => ph.isMain) || partner.photos[0];
-  if (mainPhoto && mainPhoto.data) preview.innerHTML = `<img src="${esc(mainPhoto.data)}" class="w-full h-full object-cover">`; else preview.innerHTML = `<i class="ph-bold ph-user ${partner.gender === 'M' ? 'text-blue-500' : 'text-pink-500'}"></i>`;
+  const previewSrc = mainPhoto && (mainPhoto.thumb || mainPhoto.data);
+  if (mainPhoto && previewSrc) preview.innerHTML = `<img src="${esc(previewSrc)}" class="w-full h-full object-cover">`; else preview.innerHTML = `<i class="ph-bold ph-user ${partner.gender === 'M' ? 'text-blue-500' : 'text-pink-500'}"></i>`;
 }
 
 function populateChildrenEditor(currentId, person) { const container = document.getElementById('childrenContainer'); container.innerHTML = ""; const children = currentId ? getChildrenOf(currentId) : []; children.forEach(c => addChildFieldRow(c.id)); }
@@ -3254,7 +3257,8 @@ function renderAttachedFilesList() {
   const list = document.getElementById('attachedFilesList'); if (!list) return;
   const photos = tempAttachedFiles.filter(isPhotoFile), docs = tempAttachedFiles.filter(f => !isPhotoFile(f));
   const main = photos.find(f => f.isMain) || photos[0], doc = docs[0];
-  const photoBox = main && main.data ? `<img src="${esc(main.data)}" class="w-full h-full object-cover">` : `<div class="flex flex-col items-center gap-1 text-slate-400"><i class="ph-bold ph-image text-3xl"></i><span class="text-[11px]">${main ? '' : esc(gt('noMain'))}</span></div>`;
+  const mainPreview = main && (main.thumb || main.data);
+  const photoBox = mainPreview ? `<img src="${esc(mainPreview)}" class="w-full h-full object-cover">` : `<div class="flex flex-col items-center gap-1 text-slate-400"><i class="ph-bold ph-image text-3xl"></i><span class="text-[11px]">${main ? '' : esc(gt('noMain'))}</span></div>`;
   const docBox = doc ? `<div class="flex flex-col items-center gap-1 text-amber-600"><i class="ph-bold ph-file-text text-3xl"></i><span class="font-bold uppercase text-[10px]">${esc(doc.type)}</span></div>` : `<div class="flex flex-col items-center gap-1 text-slate-400"><i class="ph-bold ph-file-text text-3xl"></i><span class="text-[11px]">${esc(gt('noDoc'))}</span></div>`;
   list.innerHTML = `
     <div class="flex flex-col gap-2 p-3 rounded-2xl bg-white border border-slate-200 shadow-sm">
@@ -3303,7 +3307,7 @@ function renderMediaGallery() {
   grid.innerHTML = galleryItems.map(f => {
     const sel = gallerySelected.has(f.id);
     const body = isPh
-      ? (f.data ? `<img src="${esc(f.data)}" draggable="false" class="w-full h-full object-cover" style="pointer-events: none; -webkit-user-drag: none; user-select: none;" alt="">` : `<i class="ph-bold ph-image text-4xl text-slate-300"></i>`)
+      ? ((f.thumb || f.data) ? `<img src="${esc(f.thumb || f.data)}" draggable="false" class="w-full h-full object-cover" style="pointer-events: none; -webkit-user-drag: none; user-select: none;" alt="">` : `<i class="ph-bold ph-image text-4xl text-slate-300"></i>`)
       : `<div class="flex flex-col items-center gap-1 text-amber-600"><i class="ph-bold ph-file-text text-4xl"></i><span class="font-bold uppercase text-xs">${esc(f.type)}</span></div>`;
     const star = isPh ? `<button type="button" title="${esc(gt('setMain'))}" onclick="galleryMakeMain('${f.id}')" class="absolute top-2 right-2 w-7 h-7 rounded-full shadow flex items-center justify-center ${f.isMain ? 'bg-amber-400 text-white' : 'bg-white/95 text-slate-400 hover:text-amber-500'}"><i class="ph-bold ph-star text-sm"></i></button>` : '';
     return `<div class="flex flex-col gap-2 p-2 rounded-2xl bg-white border shadow-sm ${sel ? 'border-indigo-500 ring-2 ring-indigo-300' : 'border-slate-200'}">
@@ -3420,7 +3424,8 @@ async function galleryHandleFiles(input) {
     let prepared = null;
     try { prepared = await prepareFileForUpload(file, isPh ? 'photo' : 'doc'); } catch (e) { showToast(String(e && e.message || e), 'error'); }
     if (!prepared) continue;
-    galleryItems.push({ id: 'file_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), name: prepared.name, data: prepared.data, type: prepared.type, isTargetType: galleryType, caption: '', isMain: isPh && !galleryItems.some(f => f.isMain) });
+    const photoThumb = isPh ? await obrazokNaThumb(prepared.data) : '';
+    galleryItems.push({ id: 'file_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), name: prepared.name, data: prepared.data, thumb: photoThumb || '', thumbSent: false, type: prepared.type, isTargetType: galleryType, caption: '', isMain: isPh && !galleryItems.some(f => f.isMain) });
     if (!isPh && prepared.type !== 'photo') { try { generujNahladDokumentu(galleryItems[galleryItems.length - 1]).catch(() => {}); } catch (e) {} }  // náhľad prvej strany hneď pri nahratí (cache)
   }
   input.value = '';
@@ -3701,6 +3706,11 @@ function deleteCurrentPerson() {
 function openMediaLightbox(initialTab = 'photos') {
   if (!currentSelectedPersonId || !treeData.persons[currentSelectedPersonId]) return; const p = treeData.persons[currentSelectedPersonId]; activeMediaPersonId = currentSelectedPersonId;
   document.getElementById('mediaModalPersonName').innerText = `${p.firstName} ${p.lastName} • Multimédiá`; document.getElementById('mediaModal').classList.remove('hidden'); switchMediaLightboxTab(initialTab);
+  // Pri starších záznamoch bez náhľadu sa doplní iba hlavná fotografia vybranej osoby.
+  const mainPhoto = (p.photos || []).find(ph => ph.isMain) || (p.photos || [])[0];
+  if (initialTab === 'photos' && mainPhoto && !mainPhoto.thumb) {
+    ensurePhotoThumb(mainPhoto).then(() => { drawTree(); if (currentSelectedPersonId === p.id) vykresliAvatarKarty(p); }).catch(() => {});
+  }
 }
 function closeMediaLightbox() { document.getElementById('mediaModal').classList.add('hidden'); }
 
@@ -3710,11 +3720,27 @@ function switchMediaLightboxTab(tab) {
   else { tabDocsBtn.className = "px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold bg-white/20 text-white"; tabPhotosBtn.className = "px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold text-white/70 hover:text-white"; btnToggleMosaic.style.display = "none"; document.getElementById('photoSliderView').classList.add('hidden'); document.getElementById('photoMosaicView').classList.add('hidden'); showDocumentsList(); }
 }
 
+let photoViewToken = 0;
 function showPhotoSlider() {
   isMosaicActive = false; document.getElementById('mosaicBtnText').innerText = t('btnMosaic'); document.getElementById('photoSliderView').classList.remove('hidden'); document.getElementById('photoMosaicView').classList.add('hidden');
-  const p = treeData.persons[activeMediaPersonId]; const photos = p.photos || [];
-  if (photos.length === 0) { document.getElementById('activePhotoImg').src = "https://placehold.co/600x400/1e293b/ffffff?text=Ziadna+Fotografia"; document.getElementById('activePhotoCaption').innerText = t('tNoPhotoDisplay'); document.getElementById('activePhotoIndex').innerText = "0 / 0"; return; }
-  if (currentPhotoIndex >= photos.length) currentPhotoIndex = 0; const cur = photos[currentPhotoIndex]; document.getElementById('activePhotoImg').src = cur.data; document.getElementById('activePhotoCaption').innerHTML = cur.caption ? `<span class="block text-sm sm:text-base text-white font-semibold max-w-2xl mx-auto break-words">${esc(cur.caption)}</span>` : ''; document.getElementById('activePhotoIndex').innerText = `${currentPhotoIndex + 1} / ${photos.length}`;
+  const p = treeData.persons[activeMediaPersonId]; const photos = p.photos || []; const imgEl = document.getElementById('activePhotoImg');
+  const token = ++photoViewToken;
+  if (photos.length === 0) { imgEl.src = "https://placehold.co/600x400/1e293b/ffffff?text=Ziadna+Fotografia"; document.getElementById('activePhotoCaption').innerText = t('tNoPhotoDisplay'); document.getElementById('activePhotoIndex').innerText = "0 / 0"; return; }
+  if (currentPhotoIndex >= photos.length) currentPhotoIndex = 0;
+  const cur = photos[currentPhotoIndex];
+  imgEl.src = cur.thumb || cur.data || "https://placehold.co/600x400/1e293b/ffffff?text=Na%C4%8D%C3%ADtavam";
+  document.getElementById('activePhotoCaption').innerHTML = cur.caption ? `<span class="block text-sm sm:text-base text-white font-semibold max-w-2xl mx-auto break-words">${esc(cur.caption)}</span>` : '';
+  document.getElementById('activePhotoIndex').innerText = `${currentPhotoIndex + 1} / ${photos.length}`;
+  if (!cur.data && cur.key) {
+    ensureMediaFileData(cur).then(async dataUrl => {
+      if (!dataUrl) return;
+      if (!cur.thumb) {
+        try { cur.thumb = await obrazokNaThumb(dataUrl); cur.thumbSent = false; } catch (e) {}
+      }
+          if (token === photoViewToken && activeMediaPersonId === p.id && photos[currentPhotoIndex] === cur) imgEl.src = dataUrl;
+      drawTree(); const selected = treeData.persons[currentSelectedPersonId]; if (selected) vykresliAvatarKarty(selected);
+    }).catch(() => {});
+  }
 }
 
 function nextPhoto() { const p = treeData.persons[activeMediaPersonId]; if (!p || !p.photos.length) return; currentPhotoIndex = (currentPhotoIndex + 1) % p.photos.length; showPhotoSlider(); }
@@ -3725,7 +3751,19 @@ function showPhotoMosaic() {
   isMosaicActive = true; document.getElementById('mosaicBtnText').innerText = t('btnSlide'); document.getElementById('photoSliderView').classList.add('hidden'); document.getElementById('photoMosaicView').classList.remove('hidden');
   const grid = document.getElementById('mosaicGrid'); grid.innerHTML = ""; const p = treeData.persons[activeMediaPersonId]; const photos = p.photos || [];
   if (photos.length === 0) { grid.innerHTML = `<div class="col-span-4 text-center text-slate-400 py-12">${t('tNoPhotoDisplay')}</div>`; return; }
-  photos.forEach((ph, idx) => { grid.innerHTML += `<div class="flex flex-col"><div onclick="currentPhotoIndex = ${idx}; showPhotoSlider();" class="group relative aspect-square rounded-2xl overflow-hidden cursor-pointer border border-white/10 hover:border-indigo-400 transition transform hover:scale-[1.02]"><img src="${esc(ph.data)}" class="w-full h-full object-cover"><div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition p-3 flex flex-col justify-end">${ph.isMain ? `<span class="text-[9px] text-amber-400 font-bold">${t('tMainPhoto').toUpperCase()}</span>` : ''}</div></div>${ph.caption ? `<p class="mt-1.5 text-[10px] sm:text-xs text-slate-200 text-center leading-snug break-words">${esc(ph.caption)}</p>` : ''}</div>`; });
+  photos.forEach((ph, idx) => { const preview = ph.thumb || ph.data; grid.innerHTML += `<div class="flex flex-col"><div onclick="currentPhotoIndex = ${idx}; showPhotoSlider();" class="group relative aspect-square rounded-2xl overflow-hidden cursor-pointer border border-white/10 hover:border-indigo-400 transition transform hover:scale-[1.02]">${preview ? `<img src="${esc(preview)}" class="w-full h-full object-cover">` : `<div class="w-full h-full flex items-center justify-center text-slate-500 bg-slate-800"><i class="ph-bold ph-image text-3xl"></i></div>`}<div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition p-3 flex flex-col justify-end">${ph.isMain ? `<span class="text-[9px] text-amber-400 font-bold">${t('tMainPhoto').toUpperCase()}</span>` : ''}</div></div>${ph.caption ? `<p class="mt-1.5 text-[10px] sm:text-xs text-slate-200 text-center leading-snug break-words">${esc(ph.caption)}</p>` : ''}</div>`; });
+  // Doplní len lokálne uložené originály – galéria pri otvorení nesťahuje všetky fotografie zo servera.
+  const ownerId = activeMediaPersonId;
+  photos.forEach(async (ph, idx) => {
+    if (ph.thumb || ph.data || !ph.key) return;
+    try {
+      const blob = await mediaCacheGetBlob(ph); if (!blob) return;
+      ph.data = await mediaCacheDataUrl(blob); ph.thumb = await obrazokNaThumb(ph.data);
+      if (activeMediaPersonId !== ownerId || !isMosaicActive) return;
+      const cell = grid.children[idx]; const im = cell && cell.querySelector('img');
+      if (im) im.src = ph.thumb || ph.data;
+    } catch (e) {}
+  });
 }
 
 // ===== NÁHĽADY DOKUMENTOV (miniatury prvej strany) =====
@@ -3771,16 +3809,118 @@ async function pdfNaThumb(dataUrl) {
   await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
   return cv.toDataURL('image/jpeg', 0.72);
 }
-// Prevzatie dokumentu na klik: ak celý súbor nie je v pamäti (náhľadové dokumenty sa celé nesťahujú),
-// stiahne sa priamo zo S3 až teraz; data sa zároveň zacachujú v pamäti.
+// Trvalá disková cache médií. Je oddelená od autosave databázy, aby sa jej
+// migrácia ani kvóta nedotýkali záložnej kópie rodokmeňa.
+const MEDIA_CACHE_DB = 'genealogy_media_cache_v1';
+const MEDIA_CACHE_STORE = 'files';
+let mediaCacheDbPromise = null;
+function mediaCacheOpen() {
+  if (mediaCacheDbPromise) return mediaCacheDbPromise;
+  mediaCacheDbPromise = new Promise((resolve, reject) => {
+    if (!('indexedDB' in window)) return reject(new Error('IndexedDB unavailable'));
+    const req = indexedDB.open(MEDIA_CACHE_DB, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(MEDIA_CACHE_STORE)) db.createObjectStore(MEDIA_CACHE_STORE, { keyPath: 'key' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('Media cache open failed'));
+    req.onblocked = () => reject(new Error('Media cache upgrade blocked'));
+  }).catch(err => { mediaCacheDbPromise = null; throw err; });
+  return mediaCacheDbPromise;
+}
+function mediaCacheGet(key) {
+  if (!key) return Promise.resolve(null);
+  return mediaCacheOpen().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(MEDIA_CACHE_STORE, 'readonly');
+    const req = tx.objectStore(MEDIA_CACHE_STORE).get(key);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  }));
+}
+function mediaCachePut(key, blob, mime) {
+  if (!key || !blob) return Promise.resolve(false);
+  return mediaCacheOpen().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(MEDIA_CACHE_STORE, 'readwrite');
+    tx.objectStore(MEDIA_CACHE_STORE).put({ key, blob, mime: mime || blob.type || 'application/octet-stream', size: blob.size, cachedAt: Date.now(), lastUsed: Date.now() });
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Media cache write aborted'));
+  })).catch(err => { console.warn('Media cache write failed:', err); return false; });
+}
+function mediaCacheDelete(key) {
+  if (!key) return Promise.resolve();
+  return mediaCacheOpen().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(MEDIA_CACHE_STORE, 'readwrite'); tx.objectStore(MEDIA_CACHE_STORE).delete(key);
+    tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+  })).catch(() => {});
+}
+function mediaCacheDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader(); fr.onload = () => resolve(fr.result); fr.onerror = () => reject(fr.error || new Error('FileReader failed')); fr.readAsDataURL(blob);
+  });
+}
+async function mediaCacheGetBlob(file) {
+  try {
+    const item = await mediaCacheGet(file.key);
+    if (!item || !item.blob) return null;
+    // Kľúč je pri každom novom nahratí jedinečný; veľkosť a MIME slúžia ako dodatočná kontrola.
+    if ((Number(file.size) > 0 && Number(item.size) !== Number(file.size)) || (file.mime && item.mime && file.mime !== item.mime)) {
+      await mediaCacheDelete(file.key); return null;
+    }
+    item.lastUsed = Date.now();
+    mediaCachePut(file.key, item.blob, item.mime).catch(() => {});
+    return item.blob;
+  } catch (e) { return null; }
+}
+const mediaFetchPromises = new Map();
+async function mediaFileEnsureBlob(file) {
+  if (!file) return null;
+  if (file.data) {
+    try { return await (await fetch(file.data)).blob(); } catch (e) {}
+  }
+  if (!file.key) return null;
+  const cached = await mediaCacheGetBlob(file);
+  if (cached) return cached;
+  if (mediaFetchPromises.has(file.key)) return mediaFetchPromises.get(file.key);
+  const task = (async () => {
+    if (!dbConnection) return null;
+    const r = await backendFetch('/api/files', 'POST', { headers: await clerkAuthHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ action: 'download', keys: [file.key] }) });
+    if (!r.ok) return null;
+    const urls = (await r.json()).urls || {}; const url = urls[file.key]; if (!url) return null;
+    const res = await fetch(url, { cache: 'no-store' }); if (!res.ok) return null;
+    const blob = await res.blob(); await mediaCachePut(file.key, blob, file.mime || blob.type); return blob;
+  })();
+  mediaFetchPromises.set(file.key, task);
+  try { return await task; } finally { mediaFetchPromises.delete(file.key); }
+}
+async function ensureMediaFileData(file) {
+  if (file && file.data) return file.data;
+  const blob = await mediaFileEnsureBlob(file); if (!blob) return '';
+  const data = await mediaCacheDataUrl(blob); if (file) file.data = data; return data;
+}
+async function ensurePhotoThumb(photo) {
+  if (!photo || photo.thumb) return photo && photo.thumb || '';
+  const data = await ensureMediaFileData(photo); if (!data) return '';
+  const thumb = await obrazokNaThumb(data); if (thumb) { photo.thumb = thumb; photo.thumbSent = false; }
+  return thumb || '';
+}
+async function mediaCachePrune(activeKeys) {
+  try {
+    const db = await mediaCacheOpen();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(MEDIA_CACHE_STORE, 'readwrite'); const store = tx.objectStore(MEDIA_CACHE_STORE); const req = store.openCursor();
+      req.onsuccess = () => { const cur = req.result; if (!cur) return; if (!activeKeys.has(cur.key)) cur.delete(); cur.continue(); };
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+    });
+  } catch (e) { console.warn('Media cache cleanup failed:', e); }
+}
+
+// Dokument sa najprv hľadá na disku. B2 sa kontaktuje iba pri cache miss.
 async function docStiahnut(doc) {
-  if (doc.data || !doc.key || !dbConnection) return false;
-  const r = await backendFetch('/api/files', 'POST', { headers: await clerkAuthHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ action: 'download', keys: [doc.key] }) });
-  if (!r.ok) return false;
-  const urls = (await r.json()).urls || {}; const u = urls[doc.key]; if (!u) return false;
-  const res = await fetch(u); if (!res.ok) return false;
-  const blob = await res.blob();
-  try { const fr = new FileReader(); fr.onload = () => { doc.data = fr.result; }; fr.readAsDataURL(blob); } catch (e) {}
+  if (!doc || !doc.key) return false;
+  const blob = await mediaFileEnsureBlob(doc); if (!blob) return false;
+  try { doc.data = await mediaCacheDataUrl(blob); } catch (e) { /* sťahovanie môže pokračovať aj bez dátovej URL */ }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = doc.name || 'subor'; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 20000);
   return true;
@@ -4309,6 +4449,9 @@ async function uploadPendingFiles(session) {
   for (const [f, kind] of pending) {
     showToast(t('msgFileUploading').replace('{X}', done + 1).replace('{N}', pending.length), 'info');
     try {
+      if (kind === 'photo' && !f.thumb && f.data) {
+        try { f.thumb = await obrazokNaThumb(f.data); f.thumbSent = false; } catch (e) {}
+      }
       const raw = await (await fetch(f.data)).blob();
       // MIME typ: prednostne podľa prípony (dokumenty z prehliadača často nemajú typ), inak z data URL.
       const ext = String((f.name || '').split('.').pop() || f.type || '').toLowerCase();
@@ -4343,6 +4486,7 @@ async function uploadPendingFiles(session) {
       }
       if (!put.ok) throw new Error(t('msgDbErrServer') + ' (' + put.status + ')');
       f.key = up.key; f.mime = up.mime || mime; f.size = blob.size;
+      await mediaCachePut(f.key, blob, f.mime);
       done++;
     } catch (err) {
       if (err.sessionExpired) throw err;
@@ -4406,38 +4550,33 @@ function storyPlain(html) {
 
 function slimFile(f) { return { id: f.id, name: f.name, type: f.type, isMain: !!f.isMain, caption: f.caption || '', key: f.key, mime: f.mime || '', size: f.size || 0, thumb: (f.thumb && !f.thumbSent) ? f.thumb : '' }; }
 
-// Po načítaní z databázy stiahne obsah súborov (po 4 naraz) a priebežne prekresľuje strom.
-// Náhľadové typy (pdf/obrázky) s uloženým thumbnailom sa celé nesťahujú –
-// dokument sa stiahne až po kliknutí na Prevziať (full = true pri exporte .gdz).
+// Pri bežnom načítaní sa originály médií neťahajú. Stiahnu sa až pri zobrazení,
+// stiahnutí alebo exporte; vždy najprv z IndexedDB cache.
 async function hydrateFiles(session, full = false) {
-  const todo = [];
-  const thumbTyp = f => ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif'].includes(String(f.type || '').toLowerCase());
-  Object.values(treeData.persons).forEach(p => fileList(p).forEach(([f, kind]) => { if (f.key && !f.data && !(kind === 'doc' && f.thumb && thumbTyp(f) && !full)) todo.push(f); }));
-  if (!todo.length) return;
   const treeRef = treeData;
-  try {
-    for (let i = 0; i < todo.length; i += 50) {
-      const chunk = todo.slice(i, i + 50);
-      const r = await backendFetch('/api/files', 'POST', { headers: await clerkAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ action: 'download', keys: chunk.map(f => f.key) }) });
-      if (!r.ok) return;
-      const urls = (await r.json()).urls || {};
-      let idx = 0;
-      const worker = async () => {
-        while (idx < chunk.length) {
-          const f = chunk[idx++]; const u = urls[f.key]; if (!u) continue;
-          try {
-            const res = await fetch(u, { cache: 'no-store' }); if (!res.ok) continue;
-            const blob = await res.blob();
-            f.data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(blob); });
-            if (treeRef === treeData) { drawTree(); const vp = treeData.persons[currentSelectedPersonId]; if (vp) vykresliAvatarKarty(vp); }
-          } catch (e) { /* jeden súbor nesmie zastaviť ostatné */ }
-        }
-      };
-      await Promise.all([worker(), worker(), worker(), worker()]);
+  const activeKeys = new Set();
+  const allFiles = [];
+  Object.values(treeData.persons).forEach(p => fileList(p).forEach(([f]) => {
+    if (!f.key) return;
+    activeKeys.add(f.key); allFiles.push(f);
+  }));
+  // Pri bežnom otvorení sa iba odstránia položky, ktoré už v aktuálnom rodokmeni nie sú.
+  // Originály fotografií a dokumentov sa nikdy nehromadne nesťahujú.
+  if (treeRef === treeData) await mediaCachePrune(activeKeys);
+  if (treeRef === treeData) { drawTree(); const vp = treeData.persons[currentSelectedPersonId]; if (vp) vykresliAvatarKarty(vp); }
+  if (!full || !allFiles.length) return;
+
+  // Plné načítanie sa používa výhradne pri exporte GEDZIP, ktorý potrebuje všetky binárne súbory.
+  let idx = 0;
+  const worker = async () => {
+    while (idx < allFiles.length && treeRef === treeData) {
+      const f = allFiles[idx++];
+      try { await ensureMediaFileData(f); } catch (e) { /* jeden súbor nesmie zastaviť ostatné */ }
     }
-  } catch (e) { /* načítanie súborov je doplnkové */ }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
 }
+
 
 
 // ===== Zlúčenie súbežných zmien: trojcestné zlúčenie (základ = stav pri načítaní, môj stav, stav na serveri) =====
@@ -4812,7 +4951,7 @@ async function resolveVersionConflict(session) {
   originalTreeData = nextBase;
   try { autoLayoutTree(false); } catch (e) { /* rozloženie nie je kritické */ }
   drawTree();
-  hydratePromise = hydrateFiles(session);              // dotiahne súbory, ktoré pridal iný používateľ
+  hydratePromise = hydrateFiles(session);              // iba vyčistí neplatné položky cache; originály sa načítajú až na požiadanie
   showToast(mt('merged'), 'info');
 }
 
@@ -4843,6 +4982,12 @@ async function putTreeData(session) {
     try {
       await putTreeDataOnce(session);
       try { Object.values(treeData.persons).forEach(pp => fileList(pp).forEach(([f]) => { if (f.thumb) f.thumbSent = true; })); } catch (e) {}
+      // Po úspešnom zápise odstráň z lokálnej cache médiá, ktoré už v rodokmeni nie sú.
+      try {
+        const activeKeys = new Set();
+        Object.values(treeData.persons).forEach(pp => fileList(pp).forEach(([f]) => { if (f.key) activeKeys.add(f.key); }));
+        await mediaCachePrune(activeKeys);
+      } catch (e) {}
       originalTreeData = snapshotBase(treeData);
       markLastSaved();
       return;
@@ -5053,8 +5198,8 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Clerk is initialized when the page has finished loading; openDbModal also checks readiness.
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
-// Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_v0XY.html
-const APP_VERSION = '09_12_2026_v04';
+// Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
+const APP_VERSION = '16_12_2026_V05';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
@@ -7417,8 +7562,11 @@ async function generujPdfKnihu(vybraneRodySet = null) {
       if (it.kind === 'person') {
         const p = it.p;
         const main = (p.photos || []).find(ph => ph.isMain) || (p.photos || [])[0];
-        if (main && main.data && !imgs.has(p.id)) {
-          promises.push(pdfBookLoadImage(main.data).then(im => imgs.set(p.id, im)));
+        if (main && !imgs.has(p.id)) {
+          promises.push((async () => {
+            const imageData = await ensureMediaFileData(main);
+            if (imageData) imgs.set(p.id, await pdfBookLoadImage(imageData));
+          })());
         }
       }
     }));
@@ -7612,8 +7760,9 @@ async function generujDocxKnihu(vybraneRodySet = null) {
         const fullName = pdfBookMeno(person) + (person.gender === 'F' && person.birthName && person.lastName && person.birthName !== person.lastName ? ' (rodená ' + person.birthName + ')' : '');
         const mainPhoto = (person.photos || []).find(ph => ph.isMain) || (person.photos || [])[0];
         let photoRun = null;
-        if (mainPhoto && mainPhoto.data) {
-          const bytes = await docxBookImageBytes(mainPhoto.data);
+        if (mainPhoto) {
+          const photoData = await ensureMediaFileData(mainPhoto);
+          const bytes = photoData ? await docxBookImageBytes(photoData) : null;
           if (bytes) {
             try { const fit = await docxBookFitImage(bytes, 105, 136); photoRun = new ImageRun({ data: fit && fit.data ? fit.data : bytes, transformation: fit ? { width: fit.width, height: fit.height } : { width: 105, height: 136 } }); }
             catch (e) { photoRun = null; }
