@@ -4509,7 +4509,9 @@ async function openDbModal(mode) {
 
 
 async function runDbAction(mode) {
-  loaderZaciatok();
+  const showLoadLoader = mode === 'load';
+  if (showLoadLoader) loaderZaciatok();
+  else window.__dbSaveInProgress = true;
   try {
     const session = await getClerkSession();
 
@@ -4544,7 +4546,8 @@ async function runDbAction(mode) {
       'error'
     );
   }
-  loaderKoniec();
+  if (showLoadLoader) loaderKoniec();
+  else window.__dbSaveInProgress = false;
 }
 
 function closeDbModal() {
@@ -4557,7 +4560,7 @@ function setDbBusy(b) { dbBusy = b; }
 
 async function backendFetch(path, method, opts = {}) {
   const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), opts.timeout || 30000);
-  const showLdr = !opts.silentLoader && typeof window.loaderZaciatok === 'function';
+  const showLdr = !opts.silentLoader && !window.__dbSaveInProgress && typeof window.loaderZaciatok === 'function';
   if (showLdr) window.loaderZaciatok();
   try {
     return await fetch((opts.absolute ? path : BACKEND_URL.replace(/\/+$/, '') + path), { method, headers: opts.headers || {}, body: opts.body, signal: ctrl.signal, cache: 'no-store' });
@@ -5311,11 +5314,10 @@ async function saveToServer() {
   if (!dbConnection) { openDbModal('save'); return; }
   if (dbBusy) return;
   dbBusy = true;
-  loaderZaciatok(t('msgDbSaving'));
+  window.__dbSaveInProgress = true;
   showToast(t('msgDbSaving'), 'info');
   try {
     await putTreeData(dbConnection);
-    loaderZaciatok(t('nbLoading'));
     const freshData = await fetchTreeData(dbConnection);
     loadTreeFromServer(freshData, dbConnection);
     showToast(t('msgDbSaved'), 'success');
@@ -5325,7 +5327,7 @@ async function saveToServer() {
     else showToast(err && err.message ? err.message : t('msgLoginFailed'), 'error');
   } finally {
     dbBusy = false;
-    loaderKoniec();
+    window.__dbSaveInProgress = false;
   }
 }
 
