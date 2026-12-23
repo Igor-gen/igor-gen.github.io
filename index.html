@@ -837,6 +837,29 @@
     </div>
     <div id="photoMosaicView" class="hidden w-full h-full max-w-5xl overflow-y-auto custom-scroll p-2 sm:p-4"><div id="mosaicGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-4"></div></div>
     <div id="docsListView" class="hidden w-full h-full max-w-3xl overflow-y-auto custom-scroll p-2 sm:p-4"><div id="documentsContainer" class="space-y-3"></div></div>
+    <div id="docViewerView" class="hidden w-full h-full max-w-6xl flex flex-col gap-2 p-2 sm:p-4 text-white">
+      <div class="flex items-center justify-between gap-2">
+        <button type="button" onclick="closeDocViewer()" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs">← <span id="docViewerBackLbl">Späť na zoznam</span></button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="downloadActiveDocument()" class="px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-xs">↓ <span id="docViewerDownloadLbl">Stiahnuť originál</span></button>
+          <button type="button" onclick="openActiveDocumentNewWindow()" class="px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-xs"><span id="docViewerOpenLbl">Otvoriť samostatne</span> ↗</button>
+        </div>
+      </div>
+      <div class="flex-1 min-h-0 flex items-center justify-center gap-2">
+        <button type="button" onclick="prevDocument()" class="shrink-0 p-3 rounded-full bg-white/10 hover:bg-white/20" aria-label="Previous document">‹</button>
+        <div id="docViewerContent" class="flex-1 h-full min-w-0 overflow-auto rounded-xl bg-slate-100 text-slate-900 flex items-center justify-center"></div>
+        <button type="button" onclick="nextDocument()" class="shrink-0 p-3 rounded-full bg-white/10 hover:bg-white/20" aria-label="Next document">›</button>
+      </div>
+      <div class="flex items-center justify-between gap-2 text-xs text-slate-300">
+        <span id="docViewerName" class="truncate"></span><span id="docViewerIndex" class="font-mono shrink-0"></span>
+      </div>
+      <div id="docViewerPages" class="hidden items-center justify-center gap-3 text-xs">
+        <button type="button" onclick="changeDocumentPage(-1)" class="px-3 py-1 rounded bg-white/10">‹</button>
+        <span id="docViewerPageLabel"></span>
+        <button type="button" onclick="changeDocumentPage(1)" class="px-3 py-1 rounded bg-white/10">›</button>
+      </div>
+      <div id="docViewerThumbs" class="flex gap-2 overflow-x-auto py-1"></div>
+    </div>
   </div>
 </div>
 
@@ -3797,7 +3820,7 @@ function closeMediaLightbox() { document.getElementById('mediaModal').classList.
 
 function switchMediaLightboxTab(tab) {
   currentMediaTab = tab; const tabPhotosBtn = document.getElementById('tabPhotosBtn'); const tabDocsBtn = document.getElementById('tabDocsBtn'); const btnToggleMosaic = document.getElementById('btnToggleMosaic');
-  if (tab === 'photos') { tabPhotosBtn.className = "px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold bg-white/20 text-white"; tabDocsBtn.className = "px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold text-white/70 hover:text-white"; btnToggleMosaic.style.display = "flex"; document.getElementById('docsListView').classList.add('hidden'); if (isMosaicActive) showPhotoMosaic(); else showPhotoSlider(); } 
+  if (tab === 'photos') { tabPhotosBtn.className = "px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold bg-white/20 text-white"; tabDocsBtn.className = "px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold text-white/70 hover:text-white"; btnToggleMosaic.style.display = "flex"; document.getElementById('docsListView').classList.add('hidden'); document.getElementById('docViewerView').classList.add('hidden'); if (isMosaicActive) showPhotoMosaic(); else showPhotoSlider(); } 
   else { tabDocsBtn.className = "px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold bg-white/20 text-white"; tabPhotosBtn.className = "px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold text-white/70 hover:text-white"; btnToggleMosaic.style.display = "none"; document.getElementById('photoSliderView').classList.add('hidden'); document.getElementById('photoMosaicView').classList.add('hidden'); showDocumentsList(); }
 }
 
@@ -4063,22 +4086,96 @@ function docNahledHtml(doc) {
   return '';
 }
 function showDocumentsList() {
-  document.getElementById('docsListView').classList.remove('hidden'); const container = document.getElementById('documentsContainer'); container.innerHTML = ""; const p = treeData.persons[activeMediaPersonId]; const docs = p.documents || [];
+  document.getElementById('docsListView').classList.remove('hidden');
+  document.getElementById('docViewerView').classList.add('hidden');
+  const container = document.getElementById('documentsContainer'); container.innerHTML = "";
+  const p = treeData.persons[activeMediaPersonId]; const docs = p.documents || [];
   if (docs.length === 0) { container.innerHTML = `<div class="text-center text-slate-400 py-12">${t('tNoDocsDisplay')}</div>`; return; }
-  docs.forEach((doc, di) => { const nahled = docNahledHtml(doc); container.innerHTML += `<div class="flex items-center justify-between p-4 rounded-2xl bg-white/10 border border-white/15 text-white"><div class="flex items-center gap-3"><div id="docThumbBox_${di}" class="w-12 h-16 sm:w-14 sm:h-[4.5rem] shrink-0 rounded-xl overflow-hidden border border-amber-400/30 flex items-center justify-center ${nahled ? 'bg-white' : 'bg-amber-500/20 text-amber-400 font-bold uppercase text-[10px] sm:text-xs'}">${nahled || esc(doc.type || 'DOC')}</div><div><h4 class="text-xs sm:text-sm font-semibold break-words">${esc(doc.caption || t('tDoc'))}</h4></div></div><a href="${esc(doc.data || '#')}" download="${esc(doc.name)}" onclick="docStiahnutKlik(event, '${esc(doc.id)}')" class="px-3 sm:px-4 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-[10px] sm:text-xs font-semibold flex items-center gap-1.5 transition"><i class="ph-bold ph-download-simple"></i> <span class="hidden sm:inline">${t('tDownload')}</span></a></div>`; });
-  // Doplnenie náhľadov na pozadí (raz, potom už len z cache): PDF/obrázky bez thumbu a DOCX bez textového náhľadu.
+  docs.forEach((doc, di) => {
+    const nahled = docNahledHtml(doc);
+    container.innerHTML += `<button type="button" onclick="openDocumentViewer(${di})" class="w-full text-left flex items-center justify-between gap-3 p-3 sm:p-4 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white transition"><div class="flex items-center gap-3 min-w-0"><div id="docThumbBox_${di}" class="w-12 h-16 sm:w-14 sm:h-[4.5rem] shrink-0 rounded-xl overflow-hidden border border-amber-400/30 flex items-center justify-center ${nahled ? 'bg-white' : 'bg-amber-500/20 text-amber-400 font-bold uppercase text-[10px] sm:text-xs'}">${nahled || esc(doc.type || 'DOC')}</div><div class="min-w-0"><h4 class="text-xs sm:text-sm font-semibold break-words">${esc(doc.caption || doc.name || t('tDoc'))}</h4><p class="text-[10px] text-slate-400 mt-1">${esc((doc.type || 'file').toUpperCase())} · ${esc(doc.name || '')}</p></div></div><span class="px-3 py-2 rounded-xl bg-white/15 text-[10px] sm:text-xs shrink-0">${docViewerLabels().view} ›</span></button>`;
+  });
   docs.forEach((doc, di) => {
     const typ = String(doc.type || '').toLowerCase();
-    if (doc.thumb || doc.docxText || !['pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif', 'docx'].includes(typ)) return;
+    if (doc.thumb || doc.docxText || !['pdf','jpg','jpeg','png','webp','gif','docx'].includes(typ)) return;
     generujNahladDokumentu(doc).then(th => {
       const txt = th ? null : doc.docxText; if (!th && !txt) return;
       const box = document.getElementById('docThumbBox_' + di);
-      if (box) {
-        box.className = "w-12 h-16 sm:w-14 sm:h-[4.5rem] shrink-0 rounded-xl overflow-hidden border border-amber-400/30 flex items-center justify-center " + (th ? 'bg-white' : 'bg-slate-800');
-        box.innerHTML = th ? `<img src="${esc(th)}" class="w-full h-full object-cover" alt="">` : `<pre class="w-full h-full m-0 p-1 overflow-hidden text-left whitespace-pre-wrap text-[7px] leading-tight text-slate-200">${esc(txt)}</pre>`;
-      }
+      if (box) { box.className = "w-12 h-16 sm:w-14 sm:h-[4.5rem] shrink-0 rounded-xl overflow-hidden border border-amber-400/30 flex items-center justify-center " + (th ? 'bg-white' : 'bg-slate-800'); box.innerHTML = th ? `<img src="${esc(th)}" class="w-full h-full object-cover" alt="">` : `<pre class="w-full h-full m-0 p-1 overflow-hidden text-left whitespace-pre-wrap text-[7px] leading-tight text-slate-200">${esc(txt)}</pre>`; }
     }).catch(() => {});
   });
+}
+let activeDocumentIndex = 0, activeDocumentPage = 1, activeDocumentObjectUrl = null, documentViewerToken = 0;
+function docViewerLabels() {
+  const L = (typeof currentLang !== 'undefined' ? currentLang : 'sk');
+  const labels = {
+    sk:{view:'Zobraziť',back:'Späť na zoznam',download:'Stiahnuť originál',open:'Otvoriť samostatne',unsupported:'Tento formát sa nedá bezpečne zobraziť priamo v galérii. Môžete stiahnuť originál alebo ho otvoriť v samostatnom okne.',loading:'Načítavam dokument…',page:'Strana'},
+    cs:{view:'Zobrazit',back:'Zpět na seznam',download:'Stáhnout originál',open:'Otevřít samostatně',unsupported:'Tento formát nelze bezpečně zobrazit přímo v galerii. Můžete stáhnout originál nebo jej otevřít v samostatném okně.',loading:'Načítám dokument…',page:'Strana'},
+    en:{view:'View',back:'Back to list',download:'Download original',open:'Open separately',unsupported:'This format cannot be safely previewed in the gallery. You can download the original or open it in a separate window.',loading:'Loading document…',page:'Page'},
+    de:{view:'Ansehen',back:'Zurück zur Liste',download:'Original herunterladen',open:'Separat öffnen',unsupported:'Dieses Format kann nicht sicher in der Galerie angezeigt werden. Sie können das Original herunterladen oder in einem separaten Fenster öffnen.',loading:'Dokument wird geladen…',page:'Seite'}
+  };
+  return labels[L] || labels.sk;
+}
+function closeDocViewer() {
+  documentViewerToken++; document.getElementById('docViewerView').classList.add('hidden'); document.getElementById('docsListView').classList.remove('hidden');
+  if (activeDocumentObjectUrl) { URL.revokeObjectURL(activeDocumentObjectUrl); activeDocumentObjectUrl = null; }
+}
+function nextDocument(){ const p=treeData.persons[activeMediaPersonId], a=p&&p.documents||[]; if(a.length){activeDocumentIndex=(activeDocumentIndex+1)%a.length; renderActiveDocument();}}
+function prevDocument(){ const p=treeData.persons[activeMediaPersonId], a=p&&p.documents||[]; if(a.length){activeDocumentIndex=(activeDocumentIndex-1+a.length)%a.length; renderActiveDocument();}}
+function changeDocumentPage(delta){ activeDocumentPage=Math.max(1,activeDocumentPage+delta); renderActiveDocument(); }
+async function openDocumentViewer(index) {
+  activeDocumentIndex=index; activeDocumentPage=1; document.getElementById('docsListView').classList.add('hidden'); document.getElementById('docViewerView').classList.remove('hidden'); renderDocumentThumbStrip(); await renderActiveDocument();
+}
+function renderDocumentThumbStrip() {
+  const p=treeData.persons[activeMediaPersonId], docs=p&&p.documents||[], el=document.getElementById('docViewerThumbs'); if(!el)return;
+  el.innerHTML=docs.map((d,i)=>`<button type="button" onclick="activeDocumentIndex=${i};activeDocumentPage=1;renderActiveDocument()" class="shrink-0 w-12 h-14 rounded border ${i===activeDocumentIndex?'border-amber-300':'border-white/20'} overflow-hidden bg-white text-slate-800 flex items-center justify-center text-[9px]">${d.thumb?`<img src="${esc(d.thumb)}" class="w-full h-full object-cover">`:esc((d.type||'DOC').toUpperCase())}</button>`).join('');
+}
+async function documentAsDataUrl(doc) { return doc.data || await ensureMediaFileData(doc); }
+async function renderActiveDocument() {
+  const token=++documentViewerToken, p=treeData.persons[activeMediaPersonId], docs=p&&p.documents||[], doc=docs[activeDocumentIndex]; if(!doc)return;
+  const labels=docViewerLabels(), content=document.getElementById('docViewerContent'), typ=String(doc.type||'').toLowerCase();
+  document.getElementById('docViewerBackLbl').textContent=labels.back; document.getElementById('docViewerDownloadLbl').textContent=labels.download; document.getElementById('docViewerOpenLbl').textContent=labels.open;
+  document.getElementById('docViewerName').textContent=doc.caption||doc.name||labels.page; document.getElementById('docViewerIndex').textContent=`${activeDocumentIndex+1} / ${docs.length}`;
+  document.getElementById('docViewerPageLabel').textContent=`${labels.page} ${activeDocumentPage}`; content.innerHTML=`<div class="p-8 text-slate-500">${labels.loading}</div>`;
+  document.getElementById('docViewerPages').classList.toggle('hidden',typ!=='pdf'); document.getElementById('docViewerPages').classList.toggle('flex',typ==='pdf');
+  let data=''; try{data=await documentAsDataUrl(doc);}catch(e){}
+  if(token!==documentViewerToken)return;
+  if(!data){content.innerHTML=`<div class="p-8 text-center text-slate-600">${labels.unsupported}</div>`;return;}
+  if(['jpg','jpeg','png','gif','webp','bmp','svg','avif'].includes(typ)){
+    content.innerHTML=`<img src="${esc(data)}" alt="${esc(doc.name||'')}" class="max-w-full max-h-full object-contain mx-auto">`; return;
+  }
+  if(typ==='pdf'){
+    try{
+      const lib=await natiahniPdfJs(); if(token!==documentViewerToken)return;
+      const raw=Uint8Array.from(atob(data.split(',')[1]||''),c=>c.charCodeAt(0));
+      const pdf=await lib.getDocument({data:raw}).promise; const pageNo=Math.min(activeDocumentPage,pdf.numPages); activeDocumentPage=pageNo;
+      const page=await pdf.getPage(pageNo), vp=page.getViewport({scale:Math.min(2,Math.max(0.8,(content.clientWidth||800)/page.getViewport({scale:1}).width))});
+      const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d'); canvas.width=vp.width;canvas.height=vp.height; await page.render({canvasContext:ctx,viewport:vp}).promise;
+      if(token!==documentViewerToken)return; content.innerHTML=''; content.appendChild(canvas); canvas.style.maxWidth='100%';canvas.style.maxHeight='100%';canvas.style.objectFit='contain';
+      document.getElementById('docViewerPageLabel').textContent=`${labels.page} ${pageNo} / ${pdf.numPages}`;
+    }catch(e){content.innerHTML=`<div class="p-8 text-center text-slate-600">${labels.unsupported}</div>`;} return;
+  }
+  if(typ==='txt'||typ==='md'||typ==='csv'||typ==='rtf'){
+    let txt='';try{txt=new TextDecoder('utf-8').decode(Uint8Array.from(atob(data.split(',')[1]||''),c=>c.charCodeAt(0)));}catch(e){}
+    if(typ==='rtf') txt=txt.replace(/\\par[d]?/g,'\n').replace(/\\'[0-9a-f]{2}/gi,' ').replace(/\\[a-z]+-?\d* ?/gi,'').replace(/[{}]/g,'');
+    if(typ==='md') txt=txt.replace(/^#{1,6}\s+(.+)$/gm,'$1').replace(/(\*\*|__)(.*?)\1/g,'$2').replace(/^\s*[-*+]\s/g,'• ');
+    content.innerHTML=`<pre class="w-full h-full overflow-auto whitespace-pre-wrap break-words p-5 sm:p-8 text-sm leading-relaxed">${esc(txt)}</pre>`;return;
+  }
+  if(typ==='docx'){
+    try{const html=await (async()=>{const lib=await natiahniMammoth();const arr=Uint8Array.from(atob(data.split(',')[1]||''),c=>c.charCodeAt(0));return (await lib.convertToHtml({arrayBuffer:arr.buffer})).value;})();if(token!==documentViewerToken)return;content.innerHTML=`<article class="w-full h-full overflow-auto p-5 sm:p-8 prose max-w-none">${html}</article>`;return;}catch(e){}
+  }
+  content.innerHTML=`<div class="p-8 text-center text-slate-600 max-w-xl"><div class="text-4xl mb-4 font-bold">${esc((typ||'FILE').toUpperCase())}</div><p>${labels.unsupported}</p></div>`;
+}
+async function downloadActiveDocument() {
+  const p=treeData.persons[activeMediaPersonId], doc=p&&(p.documents||[])[activeDocumentIndex]; if(!doc)return;
+  if(doc.key){const ok=await docStiahnut(doc);if(!ok)showToast(t('msgDocDownloadFail'),'error');return;}
+  if(doc.data){const a=document.createElement('a');a.href=doc.data;a.download=doc.name||'document';a.click();}
+}
+async function openActiveDocumentNewWindow() {
+  const p=treeData.persons[activeMediaPersonId], doc=p&&(p.documents||[])[activeDocumentIndex]; if(!doc)return;
+  // Otvoríme prázdne okno synchronizovane v rámci kliknutia, aby ho blokovač popupov nezablokoval.
+  const win=window.open('about:blank','_blank'); if(!win){showToast(t('msgDocDownloadFail'),'error');return;}
+  try{const data=await documentAsDataUrl(doc);if(!data){win.close();return;}const blob=await(await fetch(data)).blob();if(activeDocumentObjectUrl)URL.revokeObjectURL(activeDocumentObjectUrl);activeDocumentObjectUrl=URL.createObjectURL(blob);win.location.href=activeDocumentObjectUrl;}catch(e){try{win.close();}catch(_){}showToast(t('msgDocDownloadFail'),'error');}
 }
 
 async function saveGedzipTree() {
