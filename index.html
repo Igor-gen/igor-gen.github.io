@@ -973,6 +973,7 @@ const i18n = {
     nbError: "Chyba pripojenia – skúsim znova",
     nbConflict: "Zmenené na inom zariadení – texty boli spojené",
     btnContinueWork: "Pokračovať v práci – načíta rodokmeň zo servera",
+    treeLoading: "Načítavam rodokmeň zo servera…",
     btnLogout: "Odhlásiť",
     btnLogoutTitle: "Odhlásiť sa a vrátiť sa na úvodnú stránku",
     invAdminOnly: "Pozvánky môže vytvárať iba administrátor.",
@@ -1059,6 +1060,7 @@ const i18n = {
     nbError: "Chyba připojení – zkusím znovu",
     nbConflict: "Změněno na jiném zařízení – texty byly spojeny",
     btnContinueWork: "Pokračovat v práci – načte rodokmen ze serveru",
+    treeLoading: "Načítám rodokmen ze serveru…",
     btnLogout: "Odhlásit",
     btnLogoutTitle: "Odhlásit se a vrátit se na úvodní stránku",
     invAdminOnly: "Pozvánky může vytvářet pouze administrátor.",
@@ -1134,6 +1136,7 @@ const i18n = {
     nbError: "Connection error – retrying",
     nbConflict: "Changed on another device – texts merged",
     btnContinueWork: "Continue working – loads the tree from the server",
+    treeLoading: "Loading family tree from the server…",
     btnLogout: "Log out",
     btnLogoutTitle: "Log out and return to the start page",
     invAdminOnly: "Only an administrator can create invitations.",
@@ -1209,6 +1212,7 @@ const i18n = {
     nbError: "Verbindungsfehler – neuer Versuch",
     nbConflict: "Auf anderem Gerät geändert – Texte zusammengeführt",
     btnContinueWork: "Weiterarbeiten – lädt den Stammbaum vom Server",
+    treeLoading: "Stammbaum wird vom Server geladen…",
     btnLogout: "Abmelden",
     btnLogoutTitle: "Abmelden und zur Startseite zurückkehren",
     invAdminOnly: "Einladungen kann nur ein Administrator erstellen.",
@@ -6601,6 +6605,9 @@ function autoSaveClear() {
 }
 
 async function restoreAutosaved() {
+  // V12: loader viditeľný počas celého pokusu o načítanie zo servera aj prípadného fallbacku.
+  if (typeof window.loaderZaciatok === 'function') window.loaderZaciatok(t('treeLoading'));
+  try {
   // Načítanie rodokmeňa VŽDY uprednostni server (spoločná databáza pre všetkých
   // používateľov) – lokálna záloha sa použije len, keď server nie je dostupný.
   if (isBackendConfigured()) {
@@ -6657,6 +6664,10 @@ async function restoreAutosaved() {
   launchWorkspace(); autoLayoutTree(true);
   if (bezMedii > 0) showToast(asMsg('stripped').replace('{N}', bezMedii), 'error');
   showToast(t('msgReadOk').replace('{X}', Object.keys(data.persons).length), 'success');
+
+  } finally {
+    if (typeof window.loaderKoniec === 'function') window.loaderKoniec();
+  }
 }
 
 // Uvítacia obrazovka má jedno inteligentné tlačidlo: nový používateľ vidí
