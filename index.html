@@ -8185,7 +8185,7 @@ async function generujDocxKnihu(vybraneRodySet = null) {
 })();
 </script>
 <!-- ===== MODERNÉ ROTUJÚCE KOLIESKO – PRESÝPACIE HODINY V STREDE OKNA ===== -->
-<div id="appLoader" aria-hidden="true" style="position:fixed;inset:0;z-index:200;background:rgba(13,19,26,.52);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;">
+<div id="appLoader" aria-hidden="true" style="position:fixed;inset:0;z-index:200;background:rgba(13,19,26,.52);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);align-items:center;justify-content:center;">
   <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 36px;border-radius:24px;background:linear-gradient(180deg,rgba(30,41,59,0.88),rgba(15,23,42,0.92));border:1px solid rgba(148,163,184,0.22);box-shadow:0 25px 60px rgba(0,0,0,0.55),inset 0 0 32px rgba(56,189,248,0.08);">
     <div style="position:relative;width:84px;height:84px;display:flex;align-items:center;justify-content:center;">
       <!-- Vonkajší svietiaci prstenec (točiace sa koliesko) -->
@@ -8238,6 +8238,7 @@ async function generujDocxKnihu(vybraneRodySet = null) {
     from { stroke-dashoffset: 5; }
     to { stroke-dashoffset: 0; }
   }
+  #appLoader { display: none; }
   #appLoader.zobrazeny { display: flex; }
 </style>
 <script>
@@ -8251,7 +8252,12 @@ async function generujDocxKnihu(vybraneRodySet = null) {
     activeCount++;
     if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
     var ldr = document.getElementById('appLoader');
-    if (ldr) ldr.classList.add('zobrazeny');
+    if (ldr) {
+      // Inline display:none by-passujeme priamym prepnutím štýlu.
+      // Samotná CSS trieda nemôže prekonať inline display:none.
+      ldr.style.display = 'flex';
+      ldr.setAttribute('aria-hidden', 'false');
+    }
   };
   window.loaderKoniec = function (force) {
     if (force) activeCount = 0;
@@ -8260,7 +8266,10 @@ async function generujDocxKnihu(vybraneRodySet = null) {
       hideTimer = setTimeout(function () {
         if (activeCount === 0) {
           var ldr = document.getElementById('appLoader');
-          if (ldr) ldr.classList.remove('zobrazeny');
+          if (ldr) {
+            ldr.style.display = 'none';
+            ldr.setAttribute('aria-hidden', 'true');
+          }
         }
       }, 120);
     }
