@@ -1780,7 +1780,10 @@ async function hrebenPotvrdHlavnyDiagram(hit) {
   const zona = hit && hit.zona;
   const uzol = hit && hit.uzol;
   if (!zona || !uzol || !uzol.os || !uzol.os.fiktivna || !hrebenDomovPlatny(zona.ustredna)) return;
-  const osoba = treeData.persons[zona.ustredna];
+  // V potvrdení zobrazujeme najstaršieho skutočného predka priamo pod fiktívnou bublinou,
+  // nie náhodnú/ústrednú osobu diagramu.
+  const predokId = uzol.os.predokId;
+  const osoba = predokId ? treeData.persons[predokId] : null;
   const meno = osoba ? personNameStr(osoba) : '';
   const otazka = 'Nastaviť tento diagram' + (meno ? ' (' + meno + ')' : '') +
     ' ako váš hlavný diagram? Pri ďalšom prihlásení sa otvorí ako prvý a tlačidlo „Návrat na hlavný diagram“ sa bude vracať sem.';
@@ -2064,7 +2067,7 @@ function hrebenZostav(ustrednaId, spatId, odId) {
   }
   // Fiktívna osoba nad najstarším členom rodu: zachová jeho súrodencov (ak sú v rodine) a viditeľne označí koniec línie
   const horny = os[os.length - 1], realna = rod.length >= HREBEN.GENERACII ? hrebenRodicia(horny) : null;
-  const fik = { id: '_fikt_' + horny.id, fiktivna: true, firstName: '', lastName: horny.lastName || horny.birthName || '', gender: 'M', fams: [], famc: null, photos: [], birthDate: '', deathDate: '' };
+  const fik = { id: '_fikt_' + horny.id, fiktivna: true, predokId: horny.id, firstName: '', lastName: horny.lastName || horny.birthName || '', gender: 'M', fams: [], famc: null, photos: [], birthDate: '', deathDate: '' };
   const fikFam = realna ? { id: realna.fam.id, husbandId: fik.id, wifeId: null, marrDate: '', children: realna.fam.children || [] } : { id: '_fikt_f_' + horny.id, husbandId: fik.id, wifeId: null, marrDate: '', children: [horny.id] };
   rod.push({ fam: fikFam, rodic: fik }); os.push(fik);
   const Pspat = spatId && P[spatId];
@@ -2257,10 +2260,13 @@ function hrebenPohlad(z) {
   const pad = 50, minX = z.hr.minX + z.dx - pad, maxX = z.hr.maxX + z.dx + pad, minY = z.hr.minY - pad, maxY = z.hr.maxY + pad;
   const sc = Math.min(Math.max(0.2, Math.min(canvas.width / (maxX - minX), canvas.height / (maxY - minY))), 1.2);
 
-  // Horizontálne centrovanie diagramu sa riadi fiktívnou bublinou nad najstarším
-  // členom zobrazovaného rodu, nie geometrickým stredom celej vetvy.
-  // Vďaka tomu zostáva historický začiatok línie vždy v strede plátna.
-  const fiktivna = (z.uzly || []).find(u => u.os && u.os.fiktivna);
+  // Fiktívna bublina určuje vodorovné centrovanie iba pri veľkých diagramoch,
+  // ktoré sa svojím rozsahom nezmestia na plátno. Malé diagramy ponecháme
+  // geometricky vycentrované, aby boli celé prirodzene viditeľné.
+  const sirkaDiagramu = maxX - minX;
+  const vyskaDiagramu = maxY - minY;
+  const presahujePlatno = sirkaDiagramu > canvas.width || vyskaDiagramu > canvas.height;
+  const fiktivna = presahujePlatno ? (z.uzly || []).find(u => u.os && u.os.fiktivna) : null;
   const stredX = fiktivna ? (fiktivna.x + z.dx) : ((minX + maxX) / 2);
   const stredY = (minY + maxY) / 2;
 
