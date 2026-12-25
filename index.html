@@ -1774,17 +1774,20 @@ function hrebenFiktivnaV(x, y) {
   }
   return null;
 }
-async function hrebenPotvrdHlavnyDiagram(z) {
-  // Výber je možný výhradne cez fiktívnu najvrchnejšiu bublinu diagramu.
-  if (!z || !z.uzol || !z.uzol.os || !z.uzol.os.fiktivna || !hrebenDomovPlatny(z.ustredna)) return;
-  const osoba = treeData.persons[z.ustredna];
+async function hrebenPotvrdHlavnyDiagram(hit) {
+  // Hit-test vracia dvojicu { zona, uzol }; pracujeme s ňou priamo.
+  // Výber je možný výhradne kliknutím na fiktívnu najvrchnejšiu bublinu diagramu.
+  const zona = hit && hit.zona;
+  const uzol = hit && hit.uzol;
+  if (!zona || !uzol || !uzol.os || !uzol.os.fiktivna || !hrebenDomovPlatny(zona.ustredna)) return;
+  const osoba = treeData.persons[zona.ustredna];
   const meno = osoba ? personNameStr(osoba) : '';
   const otazka = 'Nastaviť tento diagram' + (meno ? ' (' + meno + ')' : '') +
     ' ako váš hlavný diagram? Pri ďalšom prihlásení sa otvorí ako prvý a tlačidlo „Návrat na hlavný diagram“ sa bude vracať sem.';
   if (!window.confirm(otazka)) return;
-  if (!hrebenNastavDomov(z.ustredna)) return;
+  if (!hrebenNastavDomov(zona.ustredna)) return;
   if (treeSource === 'server' && dbConnection) {
-    try { await hrebenUlozDomovNaServer(z.ustredna, dbConnection, false); }
+    try { await hrebenUlozDomovNaServer(zona.ustredna, dbConnection, false); }
     catch (e) { showToast(e && e.message ? e.message : 'Nastavenie sa nepodarilo uložiť na server.', 'error'); }
   } else {
     showToast('Hlavný diagram bol uložený iba v tomto prehliadači.', 'info');
@@ -2412,7 +2415,7 @@ function initCanvas() {
   canvas.addEventListener('mousedown', (e) => {
     const rect = canvas.getBoundingClientRect(); const mouseX = (e.clientX - rect.left - panX) / scale; const mouseY = (e.clientY - rect.top - panY) / scale;
     const odk = hrebenOdkazV(mouseX, mouseY); if (odk) { hrebenKlikOdkaz(odk); return; }
-    const fiktivna = hrebenFiktivnaV(mouseX, mouseY); if (fiktivna) { hrebenPotvrdHlavnyDiagram(fiktivna.zona); return; }
+    const fiktivna = hrebenFiktivnaV(mouseX, mouseY); if (fiktivna) { hrebenPotvrdHlavnyDiagram(fiktivna); return; }
     const hitPerson = getPersonAt(mouseX, mouseY);
     if (hitPerson) selectPerson(hitPerson.id, false); isDragging = true; dragStartX = e.clientX - panX; dragStartY = e.clientY - panY;
   });
@@ -2420,14 +2423,14 @@ function initCanvas() {
     if (isDragging) { panX = e.clientX - dragStartX; panY = e.clientY - dragStartY; drawTree(); }
   });
   window.addEventListener('mouseup', () => { isDragging = false; });
-  canvas.addEventListener('mousemove', (e) => { if (isDragging) return; const r = canvas.getBoundingClientRect(); canvas.style.cursor = hrebenOdkazV((e.clientX - r.left - panX) / scale, (e.clientY - r.top - panY) / scale) ? 'pointer' : ''; });
+  canvas.addEventListener('mousemove', (e) => { if (isDragging) return; const r = canvas.getBoundingClientRect(); const wx = (e.clientX - r.left - panX) / scale, wy = (e.clientY - r.top - panY) / scale; canvas.style.cursor = (hrebenOdkazV(wx, wy) || hrebenFiktivnaV(wx, wy)) ? 'pointer' : ''; });
   
   canvas.addEventListener('touchstart', (e) => {
     if (e.touches.length === 1) {
       const touch = e.touches[0]; const rect = canvas.getBoundingClientRect();
       const mouseX = (touch.clientX - rect.left - panX) / scale; const mouseY = (touch.clientY - rect.top - panY) / scale;
       const odk = hrebenOdkazV(mouseX, mouseY); if (odk) { hrebenKlikOdkaz(odk); return; }
-      const fiktivna = hrebenFiktivnaV(mouseX, mouseY); if (fiktivna) { hrebenPotvrdHlavnyDiagram(fiktivna.zona); return; }
+      const fiktivna = hrebenFiktivnaV(mouseX, mouseY); if (fiktivna) { hrebenPotvrdHlavnyDiagram(fiktivna); return; }
       const hitPerson = getPersonAt(mouseX, mouseY);
       if (hitPerson) selectPerson(hitPerson.id, false); isDragging = true; dragStartX = touch.clientX - panX; dragStartY = touch.clientY - panY;
     } else if (e.touches.length === 2) {
@@ -5511,7 +5514,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '25_12_2026_V17';
+const APP_VERSION = '25_12_2026_V18';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
