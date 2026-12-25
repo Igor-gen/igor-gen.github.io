@@ -1802,16 +1802,9 @@ function kandidatiPocet() { return Object.values(treeData.persons || {}).filter(
 // aby žiadna osoba nezmizla mimo obrazovky.
 function fitCandidateView() {
   if (!canvas || !HREBEN.zony.length) { drawTree(); return; }
-  const pad = 80;
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  HREBEN.zony.forEach(z => {
-    minX = Math.min(minX, z.hr.minX + z.dx); maxX = Math.max(maxX, z.hr.maxX + z.dx);
-    minY = Math.min(minY, z.hr.minY); maxY = Math.max(maxY, z.hr.maxY);
-  });
-  const w = maxX - minX + pad * 2, h = maxY - minY + pad * 2;
-  scale = Math.min(Math.max(0.12, Math.min(canvas.width / w, canvas.height / h)), 1.2);
-  panX = canvas.width / 2 - (minX + maxX) / 2 * scale;
-  panY = canvas.height / 2 - (minY + maxY) / 2 * scale;
+  HREBEN.autoPohlad = true;
+  const v = hrebenPohladNaZony(HREBEN.zony, 1.2);
+  scale = v.scale; panX = v.panX; panY = v.panY;
   drawTree();
 }
 function updateCandidatesBtn() {
@@ -2256,43 +2249,105 @@ function hrebenObnov() {
 }
 
 // --- POHĽAD A ANIMÁCIA ---
+// Všetky ovládacie prvky ležiace nad plátnom (legendy, Kandidáti, zápisník, chat, menu) v súradniciach plátna.
+function hrebenPrekrytia() {
+  const box = canvas.parentElement;
+  if (!box || !canvas.getBoundingClientRect) return [];
+  const c = canvas.getBoundingClientRect(), medzera = 6, out = [];
+  Array.from(box.children).forEach(el => {
+    if (el === canvas || el.id === 'canvasBgTint') return;
+    const r = el.getBoundingClientRect();
+    // skryté prvky a veľké rozbalené okná (otvorený chat či zápisník) sa nezapočítavajú
+    if (!r.width || !r.height || r.width * r.height > 0.35 * canvas.width * canvas.height) return;
+    out.push({ l: r.left - c.left - medzera, r: r.right - c.left + medzera, t: r.top - c.top - medzera, b: r.bottom - c.top + medzera });
+  });
+  return out;
+}
+// Najväčšia mierka, pri ktorej je celý obsah zón viditeľný a žiadny ovládací prvok ho neprekrýva.
+function hrebenPohladNaZony(zony, maxMierka) {
+  const pad = 12, W = canvas.width, H = canvas.height, boxy = [];
+  const pridaj = (l, t, r, b) => boxy.push({ l, t, r, b });
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  zony.forEach(z => {
+    const d = z.dx;
+    minX = Math.min(minX, z.hr.minX + d); maxX = Math.max(maxX, z.hr.maxX + d);
+    minY = Math.min(minY, z.hr.minY); maxY = Math.max(maxY, z.hr.maxY);
+    z.uzly.forEach(u => pridaj(u.x + d - u.w / 2, u.y - LAYOUT.bh / 2, u.x + d + u.w / 2, u.y + LAYOUT.bh / 2));
+    z.odkazy.forEach(o => pridaj(o.x + d - o.w / 2, o.y - HREBEN.vyskaOdkazu / 2, o.x + d + o.w / 2, o.y + HREBEN.vyskaOdkazu / 2));
+    (z.ciary || []).forEach(c => pridaj(Math.min(c.x1, c.x2) + d, Math.min(c.y1, c.y2), Math.max(c.x1, c.x2) + d, Math.max(c.y1, c.y2)));
+    (z.stitky || []).forEach(t => pridaj(t.x + d - t.w / 2, t.y - 9, t.x + d + t.w / 2, t.y + 9));
+  });
+  const w = Math.max(1, maxX - minX), h = Math.max(1, maxY - minY);
+  const mierka = (vyska) => Math.max(0.005, Math.min((W - 2 * pad) / w, (vyska - 2 * pad) / h, maxMierka));
+  const prekrytia = hrebenPrekrytia();
+  const koliduje = (sc, px, py) => prekrytia.some(p => boxy.some(q =>
+    q.l * sc + px < p.r && q.r * sc + px > p.l && q.t * sc + py < p.b && q.b * sc + py > p.t));
+  // Istota: voľný vodorovný pás medzi hornými a dolnými prvkami.
+  let hore = 0, dole = H;
+  prekrytia.forEach(p => { if ((p.t + p.b) / 2 < H / 2) hore = Math.max(hore, p.b); else dole = Math.min(dole, p.t); });
+  const zaklad = mierka(H), istota = mierka(dole - hore);
+  // Skús väčšiu mierku s posunom popri prvkoch; prednosť má stred plátna.
+  const podiely = [0.5, 0.375, 0.625, 0.25, 0.75, 0.125, 0.875, 0, 1];
+  for (let sc = zaklad; sc > istota; sc *= 0.99) {
+    for (const ky of podiely) for (const kx of podiely) {
+      const px = pad + Math.max(0, W - 2 * pad - w * sc) * kx - minX * sc;
+      const py = pad + Math.max(0, H - 2 * pad - h * sc) * ky - minY * sc;
+      if (!koliduje(sc, px, py)) return { scale: sc, panX: px, panY: py };
+    }
+  }
+  return { scale: istota, panX: (W - w * istota) / 2 - minX * istota, panY: (hore + dole - h * istota) / 2 - minY * istota };
+}
+// Línia od fiktívnej bubliny po najmladšieho člena: uzly, cez ktoré vedie (predkovia najmladšieho + fiktívna bublina).
+function hrebenLiniaNajmladsieho(z) {
+  const uzly = new Map(), fiktivne = [];
+  z.uzly.forEach(u => { if (u.os.fiktivna) fiktivne.push(u); else uzly.set(u.os.id, u); });
+  const rok = u => { const r = hrebenRok(u.os); return Number.isFinite(r) ? r : -Infinity; };
+  let naj = null;   // najneskorší rok narodenia; bez rokov rozhoduje najnižší riadok
+  uzly.forEach(u => { if (!naj || rok(u) > rok(naj) || (rok(u) === rok(naj) && u.y > naj.y)) naj = u; });
+  const rodicia = u => {
+    const f = u.os.famc && (treeData.families || {})[u.os.famc];
+    return f ? [f.husbandId, f.wifeId].map(id => uzly.get(id)).filter(Boolean) : [];
+  };
+  const linia = [...fiktivne], videne = new Set();
+  for (let u = naj; u && !videne.has(u); ) {
+    videne.add(u); linia.push(u);
+    const r = rodicia(u);
+    u = r.find(x => rodicia(x).length) || r[0];   // pokračuje sa rodičom, ktorý má v diagrame predkov
+  }
+  return linia;
+}
 function hrebenPohlad(z) {
   if (!canvas || !z) return { scale, panX, panY };
-  // V hlavnom režime zobrazujeme vždy iba aktuálnu zónu. Pohľad preto
-  // prispôsobujeme hraniciam tohto jediného diagramu, nie susedným zónam.
-  const pad = 28;
-  const minX = z.hr.minX + z.dx;
-  const maxX = z.hr.maxX + z.dx;
-  const minY = z.hr.minY;
-  const maxY = z.hr.maxY;
-  const w = Math.max(1, maxX - minX);
+  const pad = 12, W = canvas.width, H = canvas.height;
+  // Pás medzi hornými a dolnými ovládacími prvkami – v ňom nič neprekryje ani posúvaný diagram.
+  let hore = 0, dole = H;
+  hrebenPrekrytia().forEach(p => { if ((p.t + p.b) / 2 < H / 2) hore = Math.max(hore, p.b); else dole = Math.min(dole, p.t); });
+  const minX = z.hr.minX + z.dx, maxX = z.hr.maxX + z.dx, minY = z.hr.minY, maxY = z.hr.maxY;
   const h = Math.max(1, maxY - minY);
-  // Zmenšiť len natoľko, aby sa zobrazilo čo najviac bublín; bez pevnej
-  // dolnej hranice zoomu, ktorá by pri veľkých rodoch odrezala diagram.
-  const sc = Math.min((canvas.width - 2 * pad) / w, (canvas.height - 2 * pad) / h, 1.2);
-  const fake = (z.uzly || []).find(u => u.os && u.os.fiktivna);
-  const fx = fake ? fake.x + z.dx : (minX + maxX) / 2;
-  const fy = fake ? fake.y : minY;
-  let px = canvas.width / 2 - fx * sc;
-  let py = Math.min(72, canvas.height * 0.16) - fy * sc;
-  // Ak je to možné, udrž celý diagram v plátne. Pri extrémne vysokom
-  // diagrame uprednostni spodný okraj a fiktívnu bublinu nechaj viditeľnú.
-  const left = minX * sc + px, right = maxX * sc + px;
-  if (left > pad) px -= left - pad;
-  if (right < canvas.width - pad) px += canvas.width - pad - right;
-  const top = minY * sc + py, bottom = maxY * sc + py;
-  if (bottom > canvas.height - pad) py -= bottom - (canvas.height - pad);
-  if (top < pad) py += pad - top;
-  // Záverečná poistka: fiktívna bublina musí zostať v zábere aj pri
-  // neštandardných rozmeroch plátna.
-  const fyScreen = fy * sc + py;
-  const safeTop = 34, safeBottom = Math.max(safeTop + 1, canvas.height - 34);
-  if (fyScreen < safeTop) py += safeTop - fyScreen;
-  else if (fyScreen > safeBottom) py -= fyScreen - safeBottom;
-  return { scale: sc, panX: px, panY: py };
+  const naVysku = Math.max(0.005, Math.min((dole - hore - 2 * pad) / h, 1.2));
+  // Diagram, ktorý sa pri tejto mierke zmestí aj na šírku, sa zobrazí celý.
+  if ((maxX - minX) * naVysku <= W - 2 * pad) return hrebenPohladNaZony([z], 1.2);
+  // Široký diagram: celá výška a línia k najmladšiemu, zvyšok sa posúva do strán.
+  const linia = hrebenLiniaNajmladsieho(z);
+  const l = linia.length ? Math.min(...linia.map(u => u.x - u.w / 2)) + z.dx : minX;
+  const r = linia.length ? Math.max(...linia.map(u => u.x + u.w / 2)) + z.dx : maxX;
+  const sc = Math.max(0.005, Math.min(naVysku, (W - 2 * pad) / Math.max(1, r - l)));
+  let px = W / 2 - (l + r) / 2 * sc;
+  // Bez zbytočne prázdneho okraja za koncom diagramu.
+  if ((maxX - minX) * sc > W - 2 * pad) px = Math.min(pad - minX * sc, Math.max(W - pad - maxX * sc, px));
+  else px = W / 2 - (minX + maxX) / 2 * sc;
+  return { scale: sc, panX: px, panY: (hore + dole - h * sc) / 2 - minY * sc };
+}
+// Prepočíta automatický pohľad (zmena okna alebo ovládacích prvkov); ručný posun a zoom sa zachová.
+function hrebenObnovPohlad() {
+  if (!HREBEN.autoPohlad || HREBEN.animacia) { drawTree(); return; }
+  if (CANDIDATE_MODE) fitCandidateView();
+  else if (HREBEN.aktualna) hrebenPrejdiNa(HREBEN.aktualna, true);
+  else drawTree();
 }
 function hrebenPrejdiNa(z, okamzite, ciel) {
   if (!canvas || !z) return;
+  HREBEN.autoPohlad = !ciel;
   const cl = ciel || hrebenPohlad(z);
   if (HREBEN.animacia) { cancelAnimationFrame(HREBEN.animacia); HREBEN.animacia = null; }
   if (okamzite) { scale = cl.scale; panX = cl.panX; panY = cl.panY; drawTree(); return; }
@@ -2418,21 +2473,26 @@ function centerOnPerson(personId) {
   if (!u) { hrebenNastavKoren(personId, true); return; }    // osoba mimo otvorených diagramov: len dočasný pohľad, domov sa nemení
   if (z !== HREBEN.aktualna) { HREBEN.aktualna = z; HREBEN.cesta = hrebenCestaAktualnej(); }
   selectPerson(personId, false);
-  const fit = hrebenPohlad(z);                               // mierka „celý diagram na plochu“
+  const fit = hrebenPohladNaZony([z], 1.2);                  // mierka „celý diagram na plochu“
   const sc = Math.min(Math.max(0.1, fit.scale * 1.5), 2.5); // aspoň +50 % zoom oproti nej
   const cx = u.x + z.dx, cy = (u.y != null ? u.y : 0);       // svetový stred bubliny osoby
   hrebenPrejdiNa(z, false, { scale: sc, panX: canvas.width / 2 - cx * sc, panY: canvas.height / 2 - cy * sc });
 }
 
-function zoomCanvas(factor, mx, my) { const prevScale = scale; scale = Math.min(Math.max(0.1, scale * factor), 2.5); if (mx !== undefined && my !== undefined && scale !== prevScale) { panX = mx - (mx - panX) * (scale / prevScale); panY = my - (my - panY) * (scale / prevScale); } drawTree(); }
+function zoomCanvas(factor, mx, my) { HREBEN.autoPohlad = false; const prevScale = scale; scale = Math.min(Math.max(0.1, scale * factor), 2.5); if (mx !== undefined && my !== undefined && scale !== prevScale) { panX = mx - (mx - panX) * (scale / prevScale); panY = my - (my - panY) * (scale / prevScale); } drawTree(); }
 
 function initCanvas() {
   canvas = document.getElementById('familyCanvas'); ctx = canvas.getContext('2d');
   if (canvasReady) { canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; return; }
   canvasReady = true;
-  function resize() { canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; drawTree(); }
+  function resize() { canvas.width = canvas.parentElement.clientWidth; canvas.height = canvas.parentElement.clientHeight; hrebenObnovPohlad(); }
   window.addEventListener('resize', resize); resize();
-  canvas.addEventListener('wheel', (e) => { e.preventDefault(); const r = canvas.getBoundingClientRect(); zoomCanvas(e.deltaY < 0 ? 1.08 : 0.92, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  // Legenda, chat či zápisník sa môžu objaviť až po načítaní stromu – vtedy sa pohľad prepočíta.
+  if (window.ResizeObserver) {
+    const sledovac = new ResizeObserver(() => hrebenObnovPohlad());
+    Array.from(canvas.parentElement.children).forEach(el => { if (el !== canvas && el.id !== 'canvasBgTint') sledovac.observe(el); });
+  }
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) { HREBEN.autoPohlad = false; panX -= (e.deltaX || e.deltaY) * (e.deltaMode === 1 ? 32 : 1); drawTree(); return; } const r = canvas.getBoundingClientRect(); zoomCanvas(e.deltaY < 0 ? 1.08 : 0.92, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   canvas.addEventListener('mousedown', (e) => {
     const rect = canvas.getBoundingClientRect(); const mouseX = (e.clientX - rect.left - panX) / scale; const mouseY = (e.clientY - rect.top - panY) / scale;
     const odk = hrebenOdkazV(mouseX, mouseY); if (odk) { hrebenKlikOdkaz(odk); return; }
@@ -2441,7 +2501,7 @@ function initCanvas() {
     if (hitPerson) selectPerson(hitPerson.id, false); isDragging = true; dragStartX = e.clientX - panX; dragStartY = e.clientY - panY;
   });
   window.addEventListener('mousemove', (e) => {
-    if (isDragging) { panX = e.clientX - dragStartX; panY = e.clientY - dragStartY; drawTree(); }
+    if (isDragging) { HREBEN.autoPohlad = false; panX = e.clientX - dragStartX; panY = e.clientY - dragStartY; drawTree(); }
   });
   window.addEventListener('mouseup', () => { isDragging = false; });
   canvas.addEventListener('mousemove', (e) => { if (isDragging) return; const r = canvas.getBoundingClientRect(); const wx = (e.clientX - r.left - panX) / scale, wy = (e.clientY - r.top - panY) / scale; canvas.style.cursor = (hrebenOdkazV(wx, wy) || hrebenFiktivnaV(wx, wy)) ? 'pointer' : ''; });
@@ -2464,7 +2524,7 @@ function initCanvas() {
     e.preventDefault(); 
     if (e.touches.length === 1 && !lastPinchDist) {
       const touch = e.touches[0];
-      if (isDragging) { panX = touch.clientX - dragStartX; panY = touch.clientY - dragStartY; drawTree(); }
+      if (isDragging) { HREBEN.autoPohlad = false; panX = touch.clientX - dragStartX; panY = touch.clientY - dragStartY; drawTree(); }
     } else if (e.touches.length === 2) {
       const currentPinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
       if (lastPinchDist) {
@@ -2472,6 +2532,7 @@ function initCanvas() {
         const rect = canvas.getBoundingClientRect();
         const midX = ((e.touches[0].clientX + e.touches[1].clientX) / 2) - rect.left;
         const midY = ((e.touches[0].clientY + e.touches[1].clientY) / 2) - rect.top;
+        HREBEN.autoPohlad = false;
         const prevScale = scale;
         scale = Math.min(Math.max(0.1, scale * factor), 2.5);
         panX = midX - (midX - panX) * (scale / prevScale);
@@ -5538,7 +5599,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '25_12_2026_V22';
+const APP_VERSION = '25_12_2026_V25';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
