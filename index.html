@@ -2257,30 +2257,39 @@ function hrebenObnov() {
 
 // --- POHĽAD A ANIMÁCIA ---
 function hrebenPohlad(z) {
-  const pad = 50, minX = z.hr.minX + z.dx - pad, maxX = z.hr.maxX + z.dx + pad, minY = z.hr.minY - pad, maxY = z.hr.maxY + pad;
-  const sc = Math.min(Math.max(0.2, Math.min(canvas.width / (maxX - minX), canvas.height / (maxY - minY))), 1.2);
-
-  // Ak sa diagram celý zmestí na plátno, automaticky nemeníme jeho pohľad:
-  // zachováme aktuálne priblíženie aj posun. Malé diagramy sa teda
-  // necentrujú ani podľa geometrického stredu, ani podľa fiktívnej bubliny.
-  const sirkaDiagramu = maxX - minX;
-  const vyskaDiagramu = maxY - minY;
-  const presahujePlatno = sirkaDiagramu > canvas.width || vyskaDiagramu > canvas.height;
-
-  if (!presahujePlatno) {
-    return { scale, panX, panY };
-  }
-
-  // Veľký diagram: prispôsobíme mierku a vycentrujeme ho na fiktívnu bublinu.
-  const fiktivna = (z.uzly || []).find(u => u.os && u.os.fiktivna);
-  const stredX = fiktivna ? (fiktivna.x + z.dx) : ((minX + maxX) / 2);
-  const stredY = fiktivna ? fiktivna.y : ((minY + maxY) / 2);
-
-  return {
-    scale: sc,
-    panX: canvas.width / 2 - stredX * sc,
-    panY: canvas.height / 2 - stredY * sc
-  };
+  if (!canvas || !z) return { scale, panX, panY };
+  // V hlavnom režime zobrazujeme vždy iba aktuálnu zónu. Pohľad preto
+  // prispôsobujeme hraniciam tohto jediného diagramu, nie susedným zónam.
+  const pad = 28;
+  const minX = z.hr.minX + z.dx;
+  const maxX = z.hr.maxX + z.dx;
+  const minY = z.hr.minY;
+  const maxY = z.hr.maxY;
+  const w = Math.max(1, maxX - minX);
+  const h = Math.max(1, maxY - minY);
+  // Zmenšiť len natoľko, aby sa zobrazilo čo najviac bublín; bez pevnej
+  // dolnej hranice zoomu, ktorá by pri veľkých rodoch odrezala diagram.
+  const sc = Math.min((canvas.width - 2 * pad) / w, (canvas.height - 2 * pad) / h, 1.2);
+  const fake = (z.uzly || []).find(u => u.os && u.os.fiktivna);
+  const fx = fake ? fake.x + z.dx : (minX + maxX) / 2;
+  const fy = fake ? fake.y : minY;
+  let px = canvas.width / 2 - fx * sc;
+  let py = Math.min(72, canvas.height * 0.16) - fy * sc;
+  // Ak je to možné, udrž celý diagram v plátne. Pri extrémne vysokom
+  // diagrame uprednostni spodný okraj a fiktívnu bublinu nechaj viditeľnú.
+  const left = minX * sc + px, right = maxX * sc + px;
+  if (left > pad) px -= left - pad;
+  if (right < canvas.width - pad) px += canvas.width - pad - right;
+  const top = minY * sc + py, bottom = maxY * sc + py;
+  if (bottom > canvas.height - pad) py -= bottom - (canvas.height - pad);
+  if (top < pad) py += pad - top;
+  // Záverečná poistka: fiktívna bublina musí zostať v zábere aj pri
+  // neštandardných rozmeroch plátna.
+  const fyScreen = fy * sc + py;
+  const safeTop = 34, safeBottom = Math.max(safeTop + 1, canvas.height - 34);
+  if (fyScreen < safeTop) py += safeTop - fyScreen;
+  else if (fyScreen > safeBottom) py -= fyScreen - safeBottom;
+  return { scale: sc, panX: px, panY: py };
 }
 function hrebenPrejdiNa(z, okamzite, ciel) {
   if (!canvas || !z) return;
@@ -2485,7 +2494,10 @@ function getPersonAt(x, y) { return hrebenOsobaV(x, y); }
 function drawTree() {
   if (typeof aktualizujTlacZapisNaServer === 'function') aktualizujTlacZapisNaServer();
   if (!ctx) return; ctx.save(); ctx.clearRect(0, 0, canvas.width, canvas.height); drawSubtleGrid(); ctx.translate(panX, panY); ctx.scale(scale, scale);
-  HREBEN.zony.forEach(z => { const l = (z.hr.minX + z.dx) * scale + panX, r = (z.hr.maxX + z.dx) * scale + panX; if (r < -200 || l > canvas.width + 200) return; hrebenNakresli(ctx, z); });
+  // Hlavné plátno zobrazuje výhradne jeden diagram; kandidátske plátno
+  // si naopak ponecháva všetky samostatné vetvy v spoločnom prehľade.
+  const zobrazeneZony = CANDIDATE_MODE ? HREBEN.zony : (HREBEN.aktualna ? [HREBEN.aktualna] : []);
+  zobrazeneZony.forEach(z => { const l = (z.hr.minX + z.dx) * scale + panX, r = (z.hr.maxX + z.dx) * scale + panX; if (r < -200 || l > canvas.width + 200) return; hrebenNakresli(ctx, z); });
   ctx.restore();
   if (CANDIDATE_MODE && !HREBEN.zony.length) {
     ctx.fillStyle = '#94a3b8'; ctx.font = '600 15px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -5526,7 +5538,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '25_12_2026_V18';
+const APP_VERSION = '25_12_2026_V22';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
