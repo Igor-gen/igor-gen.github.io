@@ -1690,25 +1690,105 @@ const HREBEN_ZALOHA = { koren: null, cesta: [] };
 // „Domov“ sa mení iba výslovne (tlačidlo „Zobraziť rodokmeň od tejto osoby“); inak ostáva stabilný a
 // „Návrat na hlavný diagram“ aj tlačidlo na plátne Kandidáti sa vracajú vždy naň. Kandidát nikdy nie je domov.
 HREBEN.domov = null; HREBEN.domovSubor = null;
-function hrebenDomovKluc() { return 'hrebenDomov:' + (treeData.fileName || ''); }
+function hrebenDomovKluc() {
+  const uid = window.Clerk && window.Clerk.isSignedIn && window.Clerk.user ? window.Clerk.user.id : '';
+  return uid ? 'hrebenDomov:' + uid + ':' + (treeData.fileName || '') : 'hrebenDomov:' + (treeData.fileName || '');
+}
+function hrebenDomovLegacyKluc() { return 'hrebenDomov:' + (treeData.fileName || ''); }
 function hrebenDomovPlatny(id) { const q = id && treeData.persons[id]; return !!q && !q.candidate; }
 function hrebenDomovKoren() {
-  const subor = treeData.fileName || '';
-  if (HREBEN.domovSubor !== subor) {            // iný rodokmeň → načítaj uložený domov alebo ho vypočítaj
+  const uid = window.Clerk && window.Clerk.isSignedIn && window.Clerk.user ? window.Clerk.user.id : '';
+  const subor = (treeData.fileName || '') + '|' + uid;
+  if (HREBEN.domovSubor !== subor) {            // iný rodokmeň → načítaj lokálnu zálohu alebo vypočítaj predvolený diagram
     HREBEN.domovSubor = subor; HREBEN.domov = null;
-    try { const ulozeny = localStorage.getItem(hrebenDomovKluc()); if (hrebenDomovPlatny(ulozeny)) HREBEN.domov = ulozeny; } catch (e) {}
+    try {
+      const ulozeny = localStorage.getItem(hrebenDomovKluc());
+      if (hrebenDomovPlatny(ulozeny)) HREBEN.domov = ulozeny;
+    } catch (e) {}
   }
   if (!hrebenDomovPlatny(HREBEN.domov)) {
-    const pred = CANDIDATE_MODE; CANDIDATE_MODE = false;   // predvolený koreň sa hľadá vždy medzi ne-kandidátmi
+    const pred = CANDIDATE_MODE; CANDIDATE_MODE = false;
     try { hrebenPriprav(); HREBEN.domov = hrebenPredvolenyKoren(); } finally { CANDIDATE_MODE = pred; }
   }
   return HREBEN.domov;
 }
 function hrebenNastavDomov(id) {
   if (!hrebenDomovPlatny(id)) return false;
-  HREBEN.domov = id; HREBEN.domovSubor = treeData.fileName || '';
+  const uid = window.Clerk && window.Clerk.isSignedIn && window.Clerk.user ? window.Clerk.user.id : '';
+  HREBEN.domov = id; HREBEN.domovSubor = (treeData.fileName || '') + '|' + uid;
   try { localStorage.setItem(hrebenDomovKluc(), id); } catch (e) {}
   return true;
+}
+// Serverové nastavenie je oddelené od spoločných genealogických údajov.
+// Ak server ešte nemá voľbu, prenesie sa iba staršia voľba patriaca tomuto účtu.
+async function hrebenNacitajDomovZoServera(session) {
+  const subor = treeData.fileName || 'rodokmen.gdz';
+  const suborKey = subor + '|' + (window.Clerk && window.Clerk.user ? window.Clerk.user.id : '');
+  try {
+    const url = '/api/user-settings?treeName=' + encodeURIComponent(subor);
+    const res = await backendFetch(url, 'GET', { headers: await clerkAuthHeaders(), silentLoader: true, timeout: 15000 });
+    if (!res.ok) throw new Error('settings_load_' + res.status);
+    const data = await res.json();
+    const remoteId = data && data.mainDiagramPersonId;
+    if (hrebenDomovPlatny(remoteId)) {
+      HREBEN.domov = remoteId; HREBEN.domovSubor = suborKey;
+      try { localStorage.setItem(hrebenDomovKluc(), remoteId); } catch (e) {}
+      return;
+    }
+    // Migrácia V16: len kľúč s Clerk ID, nikdy spoločný starý kľúč bez ID.
+    let localId = null;
+    try { localId = localStorage.getItem(hrebenDomovKluc()); } catch (e) {}
+    if (hrebenDomovPlatny(localId)) {
+      await hrebenUlozDomovNaServer(localId, session, true);
+      HREBEN.domov = localId; HREBEN.domovSubor = suborKey;
+    } else {
+      HREBEN.domov = null; HREBEN.domovSubor = null;
+    }
+  } catch (e) {
+    console.warn('Individuálne nastavenie hlavného diagramu sa nepodarilo načítať zo servera:', e);
+    HREBEN.domov = null; HREBEN.domovSubor = null;
+  }
+}
+async function hrebenUlozDomovNaServer(id, session, silent) {
+  const res = await backendFetch('/api/user-settings', 'PUT', {
+    headers: await clerkAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ treeName: treeData.fileName || 'rodokmen.gdz', mainDiagramPersonId: id }),
+    silentLoader: true, timeout: 15000
+  });
+  if (!res.ok) {
+    let detail = ''; try { const j = await res.json(); detail = j.error || ''; } catch (e) {}
+    throw new Error('Uloženie nastavenia na server zlyhalo (' + res.status + ')' + (detail ? ': ' + detail : ''));
+  }
+  if (!silent) showToast('Hlavný diagram bol uložený na server pre váš účet.', 'success');
+}
+function hrebenFiktivnaV(x, y) {
+  if (CANDIDATE_MODE) return null;
+  const zony = HREBEN.aktualna ? [HREBEN.aktualna] : [];
+  for (const z of zony) {
+    const lx = x - z.dx;
+    for (let i = z.uzly.length - 1; i >= 0; i--) {
+      const u = z.uzly[i];
+      if (u.os && u.os.fiktivna && lx >= u.x - u.w / 2 && lx <= u.x + u.w / 2 &&
+          y >= u.y - LAYOUT.bh / 2 && y <= u.y + LAYOUT.bh / 2) return { zona: z, uzol: u };
+    }
+  }
+  return null;
+}
+async function hrebenPotvrdHlavnyDiagram(z) {
+  // Výber je možný výhradne cez fiktívnu najvrchnejšiu bublinu diagramu.
+  if (!z || !z.uzol || !z.uzol.os || !z.uzol.os.fiktivna || !hrebenDomovPlatny(z.ustredna)) return;
+  const osoba = treeData.persons[z.ustredna];
+  const meno = osoba ? personNameStr(osoba) : '';
+  const otazka = 'Nastaviť tento diagram' + (meno ? ' (' + meno + ')' : '') +
+    ' ako váš hlavný diagram? Pri ďalšom prihlásení sa otvorí ako prvý a tlačidlo „Návrat na hlavný diagram“ sa bude vracať sem.';
+  if (!window.confirm(otazka)) return;
+  if (!hrebenNastavDomov(z.ustredna)) return;
+  if (treeSource === 'server' && dbConnection) {
+    try { await hrebenUlozDomovNaServer(z.ustredna, dbConnection, false); }
+    catch (e) { showToast(e && e.message ? e.message : 'Nastavenie sa nepodarilo uložiť na server.', 'error'); }
+  } else {
+    showToast('Hlavný diagram bol uložený iba v tomto prehliadači.', 'info');
+  }
 }
 function osViditelna(p) { return !!p && (CANDIDATE_MODE ? !!p.candidate : !p.candidate); }
 function kandidatiPocet() { return Object.values(treeData.persons || {}).filter(p => p && p.candidate).length; }
@@ -2173,7 +2253,19 @@ function hrebenObnov() {
 function hrebenPohlad(z) {
   const pad = 50, minX = z.hr.minX + z.dx - pad, maxX = z.hr.maxX + z.dx + pad, minY = z.hr.minY - pad, maxY = z.hr.maxY + pad;
   const sc = Math.min(Math.max(0.2, Math.min(canvas.width / (maxX - minX), canvas.height / (maxY - minY))), 1.2);
-  return { scale: sc, panX: (canvas.width - (maxX - minX) * sc) / 2 - minX * sc, panY: (canvas.height - (maxY - minY) * sc) / 2 - minY * sc };
+
+  // Horizontálne centrovanie diagramu sa riadi fiktívnou bublinou nad najstarším
+  // členom zobrazovaného rodu, nie geometrickým stredom celej vetvy.
+  // Vďaka tomu zostáva historický začiatok línie vždy v strede plátna.
+  const fiktivna = (z.uzly || []).find(u => u.os && u.os.fiktivna);
+  const stredX = fiktivna ? (fiktivna.x + z.dx) : ((minX + maxX) / 2);
+  const stredY = (minY + maxY) / 2;
+
+  return {
+    scale: sc,
+    panX: canvas.width / 2 - stredX * sc,
+    panY: canvas.height / 2 - stredY * sc
+  };
 }
 function hrebenPrejdiNa(z, okamzite, ciel) {
   if (!canvas || !z) return;
@@ -2320,6 +2412,7 @@ function initCanvas() {
   canvas.addEventListener('mousedown', (e) => {
     const rect = canvas.getBoundingClientRect(); const mouseX = (e.clientX - rect.left - panX) / scale; const mouseY = (e.clientY - rect.top - panY) / scale;
     const odk = hrebenOdkazV(mouseX, mouseY); if (odk) { hrebenKlikOdkaz(odk); return; }
+    const fiktivna = hrebenFiktivnaV(mouseX, mouseY); if (fiktivna) { hrebenPotvrdHlavnyDiagram(fiktivna.zona); return; }
     const hitPerson = getPersonAt(mouseX, mouseY);
     if (hitPerson) selectPerson(hitPerson.id, false); isDragging = true; dragStartX = e.clientX - panX; dragStartY = e.clientY - panY;
   });
@@ -2334,6 +2427,7 @@ function initCanvas() {
       const touch = e.touches[0]; const rect = canvas.getBoundingClientRect();
       const mouseX = (touch.clientX - rect.left - panX) / scale; const mouseY = (touch.clientY - rect.top - panY) / scale;
       const odk = hrebenOdkazV(mouseX, mouseY); if (odk) { hrebenKlikOdkaz(odk); return; }
+      const fiktivna = hrebenFiktivnaV(mouseX, mouseY); if (fiktivna) { hrebenPotvrdHlavnyDiagram(fiktivna.zona); return; }
       const hitPerson = getPersonAt(mouseX, mouseY);
       if (hitPerson) selectPerson(hitPerson.id, false); isDragging = true; dragStartX = touch.clientX - panX; dragStartY = touch.clientY - panY;
     } else if (e.touches.length === 2) {
@@ -4517,12 +4611,12 @@ async function runDbAction(mode) {
 
     if (mode === 'load') {
       const data = await fetchTreeData(session);
-      loadTreeFromServer(data, session);
+      await loadTreeFromServer(data, session);
       checkAdminRole();
     } else {
       await putTreeData(session);
       const freshData = await fetchTreeData(session);
-      loadTreeFromServer(freshData, session);
+      await loadTreeFromServer(freshData, session);
       checkAdminRole();
       showToast(t('msgDbSaved'), 'success');
       aktualizujTlacZapisNaServer();
@@ -5319,7 +5413,7 @@ async function saveToServer() {
   try {
     await putTreeData(dbConnection);
     const freshData = await fetchTreeData(dbConnection);
-    loadTreeFromServer(freshData, dbConnection);
+    await loadTreeFromServer(freshData, dbConnection);
     showToast(t('msgDbSaved'), 'success');
     aktualizujTlacZapisNaServer();
   } catch (err) {
@@ -5376,7 +5470,7 @@ function sanitizujIdStromu(persons, families) {
   return { persons: noveP, families: noveF };
 }
 
-function loadTreeFromServer(data, session) {
+async function loadTreeFromServer(data, session) {
   const persons = {};
   (data.persons || []).forEach(raw => {
     if (!raw || !raw.id) return;
@@ -5400,6 +5494,8 @@ function loadTreeFromServer(data, session) {
   // Bezpečnosť: ID z (cudzej/manipulovanej) databázy prečistíme rovnako ako pri GEDCOM importe.
   const sanDb = sanitizujIdStromu(persons, families);
 treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, families: sanDb.families, files: {} };
+  // Nastavenie sa načíta ešte pred prvým vykreslením diagramu, aby sa neukázal nesprávny koreň.
+  await hrebenNacitajDomovZoServera(session);
   try { const sir = opravSirotov(); if (sir > 0) setTimeout(() => showToast(t('msgUnlinkedCand').replace('– vrátila sa', `(${sir}) – vrátili sa`), "info"), 400); } catch (e) {}
   originalTreeData = JSON.parse(JSON.stringify(treeData));
   recentEditedIds = Object.keys(sanDb.persons).slice(0, 5);
@@ -5415,7 +5511,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '16_12_2026_V06';
+const APP_VERSION = '25_12_2026_V17';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
@@ -6618,7 +6714,7 @@ async function restoreAutosaved() {
       if (clerk.isSignedIn && clerk.session) {
         const server = await fetchTreeData(clerk.session);
         resetDbEntryButton();
-        loadTreeFromServer(server, clerk.session);
+        await loadTreeFromServer(server, clerk.session);
         return;
       }
       // Neprihlásený – otvor prihlásenie; po ňom Clerk listener automaticky
