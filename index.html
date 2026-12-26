@@ -5811,7 +5811,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '25_12_2026_V28';
+const APP_VERSION = '25_12_2026_V29';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
@@ -5964,13 +5964,32 @@ function fanBuildLines(p, o) {
   return L;
 }
 
+// Rodičia pre vejár rovnako ako v diagramoch rodov: cez zlúčené rodiny (hrebenPriprav), takže
+// rodina zapísaná len s jedným rodičom alebo dvakrát nepreruší líniu. Ak chýba famc, hľadá sa podľa detí.
+function fanParents(id) {
+  const P = treeData.persons, p = P[id]; if (!p) return { father: null, mother: null };
+  const M = HREBEN.rodinyMapa || {};
+  let f = p.famc && M[p.famc];
+  if (!f) { const x = Object.values(treeData.families || {}).find(r => (r.children || []).includes(id)); f = x && (M[x.id] || x); }
+  return { father: (f && P[f.husbandId]) || null, mother: (f && P[f.wifeId]) || null };
+}
+// Koľko generácií predkov je o osobe skutočne zapísaných.
+function fanHlbka(id, path = new Set(), memo = new Map()) {
+  if (memo.has(id)) return memo.get(id);
+  path.add(id);
+  const par = fanParents(id);
+  const h = Math.max(0, ...[par.father, par.mother].filter(x => x && !path.has(x.id)).map(x => 1 + fanHlbka(x.id, path, memo)));
+  path.delete(id); memo.set(id, h);
+  return h;
+}
+
 function fanBuildNodes(root, dolu) {
   const nodes = [];
   // Spodná polovica je zrkadlom hornej (uhol a -> π - a): otec partnera vľavo, matka vpravo, generácie smerom nadol.
   const mapA = (s, e) => dolu ? [Math.PI - e, Math.PI - s] : [s, e];
   function addParents(child, gen, a0, a1, path, strana, vetva) {
     if (gen >= FAN.gens) return;
-    const par = getParentsOf(child.id);
+    const par = fanParents(child.id);
     const mid = (a0 + a1) / 2;
     [[par.father, a0, mid, 0], [par.mother, mid, a1, 1]].forEach(([p, s, e, k]) => {
       if (!p || path.has(p.id)) return;
@@ -6035,6 +6054,7 @@ function fanInitSvg() {
 }
 
 function fanRender(refit) {
+  hrebenPriprav();
   fanInitSvg();
   const g = d3.select('#fanZoom'); g.selectAll('*').remove();
   const root = treeData.persons[FAN.rootId];
@@ -6047,7 +6067,8 @@ function fanRender(refit) {
     if (refit) fanChartFit(false);
     return;
   }
-  titleEl.textContent = t('btnFanChart') + ' – ' + fanName(root);
+  const hlbka = { sk: 'zapísané generácie vrátane stredu', cs: 'zapsané generace včetně středu', en: 'recorded generations incl. centre', de: 'erfasste Generationen inkl. Mitte' };
+  titleEl.textContent = `${t('btnFanChart')} – ${fanName(root)} (${hlbka[currentLang] || hlbka.sk}: ${fanHlbka(root.id) + 1})`;
 
   const topNodes = fanBuildNodes(root, false);
   const partner = fanLastPartner(root);
