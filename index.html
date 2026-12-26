@@ -486,6 +486,10 @@
         <div id="detailStoryInfo" class="space-y-1 text-[11px] sm:text-xs text-slate-700 max-h-60 overflow-y-auto custom-scroll pr-1"></div>
       </div>
 
+      <button onclick="otvorCasovuOs()" class="w-full py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-semibold text-[11px] sm:text-xs flex items-center justify-center gap-2 transition">
+        <i class="ph-bold ph-clock-counter-clockwise text-lg text-emerald-600"></i> <span data-i18n="btnTimeline">Časová os</span>
+      </button>
+
       <div class="pt-1 grid grid-cols-2 gap-2 pb-4 md:pb-0">
         <button onclick="openMediaLightbox('photos')" class="py-2 px-2 sm:py-2.5 sm:px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-semibold text-[10px] sm:text-xs flex flex-col items-center justify-center gap-1 transition">
           <i class="ph-bold ph-images text-lg sm:text-xl text-indigo-600"></i>
@@ -500,6 +504,22 @@
   </aside>
 </div>
 
+<!-- ČASOVÁ OS OSOBY -->
+<div id="timelineModal" class="fixed inset-0 z-[75] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-2 sm:p-4" onclick="if (event.target === this) zavriCasovuOs()">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg flex flex-col border border-slate-200" style="max-height:90vh;max-height:90dvh">
+    <div class="flex items-center justify-between gap-2 p-3 sm:p-4 border-b border-slate-200">
+      <h3 id="casNadpis" class="font-bold text-slate-800 text-sm sm:text-base break-words"></h3>
+      <button id="casZavriet" onclick="zavriCasovuOs()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"><i class="ph-bold ph-x text-lg"></i></button>
+    </div>
+    <div class="flex flex-wrap items-center gap-3 px-3 sm:px-4 py-2 border-b border-slate-100 text-xs text-slate-600">
+      <label class="flex items-center gap-1.5"><input type="checkbox" id="casRodina" checked onchange="casVykresli()"><span id="casRodinaText"></span></label>
+      <label class="flex items-center gap-1.5"><input type="checkbox" id="casPoznamky" checked onchange="casVykresli()"><span id="casPoznamkyText"></span></label>
+      <button id="casUlozit" onclick="casUlozMd()" class="ml-auto px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"></button>
+    </div>
+    <div id="casObsah" class="overflow-y-auto custom-scroll p-3 sm:p-4 flex-1 min-h-0"></div>
+  </div>
+</div>
+
 <!-- PREPOJENIE KANDIDÁTSKEJ VETVY: výber osoby z rodokmeňa a vzťahu -->
 <div id="linkCandidateModal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
   <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-4 sm:p-5 border border-slate-200">
@@ -511,7 +531,7 @@
     <label class="block text-[10px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1" data-i18n="linkSelectPerson">Osoba z rodokmeňa</label>
     <select id="linkTargetSelect" class="w-full p-2 rounded-xl border border-slate-300 bg-white mb-3 text-xs"></select>
     <label class="block text-[10px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1" data-i18n="linkRelation">Vzťah kandidáta k osobe</label>
-    <select id="linkRelationSelect" class="w-full p-2 rounded-xl border border-slate-300 bg-white mb-4 text-xs">
+    <select id="linkRelationSelect" onchange="naplnCielePrepojenia()" class="w-full p-2 rounded-xl border border-slate-300 bg-white mb-4 text-xs">
       <option value="spouse" data-i18n="optLinkSpouse">je partner/ka osoby</option>
       <option value="parent" data-i18n="optLinkParent">je rodič osoby</option>
       <option value="child" data-i18n="optLinkChild">je dieťa osoby</option>
@@ -994,7 +1014,7 @@ const i18n = {
     btnAddPerson: "Pridať osobu", btnSaveGdz: "Uložiť rodokmeň (.gdz)", btnLayout: "Preusporiadať", btnMainDiagram: "Návrat na hlavný diagram", btnCandidates: "Kandidáti", btnLinkTree: "Prepojiť", linkDialogTitle: "Prepojenie kandidátskej vetvy", linkCandidateLbl: "Kandidát:", linkSelectPerson: "Osoba z rodokmeňa", linkRelation: "Vzťah kandidáta k osobe", optLinkSpouse: "je partner/ka osoby", optLinkParent: "je rodič osoby", optLinkChild: "je dieťa osoby", btnLinkConfirm: "Prepojiť", linkHint: "Celá kandidátska vetva sa po prepojení presunie do hlavného diagramu a zmizne z plátna kandidátov.", msgLinked: "Kandidátska vetva bola prepojená s rodokmeňom.", msgUnlinkedCand: "Vetva bola odpojená od rodokmeňa – vrátila sa na plátno kandidátov.", tLinkSlotFull: "Vybraná osoba už má rodiča v tejto rodine.", tNoCandidates: "Zatiaľ žiadni kandidáti. Pridajte novú osobu tlačidlom „Pridať osobu“.", rodSelectPh: "Vybrať diagram rodu…", rodSelectLbl: "Priamy výber diagramu podľa rodu", rodMainOpt: "Hlavný diagram", rodFamily: "rod {N}", pickerFilterPh: "Filtrovať osobu (meno / priezvisko / rodné priezvisko / rok)…", btnExportPdf: "Export do PDF",
     zoomView: "Lupa & Pohľad:", searchPlaceholder: "Meno, priezvisko, rok, miesto...", recentEdited: "Posledne editované", statPersons: "Celkovo osôb:", statFamilies: "Rodín:",
     legendMale: "Muž", legendFemale: "Žena", legendHub: "Rodinný uzol", legendControls: "1x klik = Označenie • 2x klik = Karta osoby • Úprava = tlačidlom Upraviť", lastSavedPrefix: "Posledné uloženie na server:",
-    cardTitle: "Karta osoby", btnEdit: "Upraviť", sectSpouse: "Manžel / Manželka", sectChildren: "Potomkovia (Deti)", sectParents: "Rodičia", sectEvents: "Ďalšie udalosti", sectSources: "Zdroje", btnPhotos: "Fotografie", btnDocs: "Dokumenty",
+    cardTitle: "Karta osoby", btnEdit: "Upraviť", sectSpouse: "Manžel / Manželka", sectChildren: "Potomkovia (Deti)", sectParents: "Rodičia", sectEvents: "Ďalšie udalosti", sectSources: "Zdroje", btnTimeline: "Časová os", btnPhotos: "Fotografie", btnDocs: "Dokumenty",
     modBasicData: "Základné identifikačné údaje", lblTitle: "Titul", phTitle: "Ing., Dr.", lblFirstName: "Meno", lblMiddleName: "Stredné meno", lblGender: "Pohlavie", optMale: "Muž (M)", optFemale: "Žena (Ž)", optUnknown: "Neznáme", lblLastName: "Priezvisko", lblBirthName: "Rodné meno (za slobodna)", phBirthName: "Kováčová",
     modDatesPlaces: "Základné dátumy a miesta", lblBirthDate: "Dátum narodenia", lblBirthPlace: "Miesto narodenia", lblBirthCountry: "Štát narodenia", lblDeathDate: "Dátum úmrtia (ak nežije)", lblDeathPlace: "Miesto úmrtia", phPlace: "Bratislava",
     modFamily: "Prepojenia rodiny", lblFather: "Otec", lblMother: "Matka", btnAddSpouse: "Pridať partnera", btnAddChild: "Pridať dieťa",
@@ -1076,7 +1096,7 @@ const i18n = {
     aiOpening: "Otevírá se Perplexity.",
     aiOpeningCopied: " Pokud se vyhledávání nespustí samo, prompt je zkopírován (Ctrl+V).",
     aiUnknownName: "neznámé jméno",
-    appDesc: "Hřebenový strom rodokmenu s podporou GEDCOM 7.0 a GEDZIP (.gdz)", dropZoneText: "Přetáhněte sem váš soubor rodokmenu nebo klikněte pro výběr", dropZoneSub: "Podporované formáty: GEDZIP (.gdz), .zip, .ged", btnSelectFile: "Vybrat soubor z počítače", btnSample: "Načíst ukázkový rodokmen", btnNew: "Vytvořit nový rodokmen", footerText: "Genealogy HTML5 Single-File • Žádná data neopouštějí váš prohlížeč", btnAddPerson: "Přidat osobu", btnSaveGdz: "Uložit rodokmen (.gdz)", btnLayout: "Přeskupit", btnMainDiagram: "Zpět na hlavní diagram", btnCandidates: "Kandidáti", btnLinkTree: "Propojit", linkDialogTitle: "Propojení kandidátské větve", linkCandidateLbl: "Kandidát:", linkSelectPerson: "Osoba z rodokmenu", linkRelation: "Vztah kandidáta k osobě", optLinkSpouse: "je partner/ka osoby", optLinkParent: "je rodičem osoby", optLinkChild: "je dítětem osoby", btnLinkConfirm: "Propojit", linkHint: "Celá kandidátská větev se po propojení přesune do hlavního diagramu a zmizí z plátna kandidátů.", msgLinked: "Kandidátská větev byla propojena s rodokmenem.", msgUnlinkedCand: "Větev byla odpojena od rodokmenu – vrátila se na plátno kandidátů.", tLinkSlotFull: "Vybraná osoba už má rodiče v této rodině.", tNoCandidates: "Zatím žádní kandidáti. Přidejte novou osobu tlačítkem „Přidat osobu“.", rodSelectPh: "Vybrat diagram rodu…", rodSelectLbl: "Přímý výběr diagramu podle rodu", rodMainOpt: "Hlavní diagram", rodFamily: "rod {N}", pickerFilterPh: "Filtrovat osobu (jméno / příjmení / rodné příjmení / rok)…", btnExportPdf: "Export do PDF", zoomView: "Lupa & Pohled:", searchPlaceholder: "Jméno, příjmení, rok, místo...", recentEdited: "Naposledy upraveno", statPersons: "Celkem osob:", statFamilies: "Rodin:", legendMale: "Muž", legendFemale: "Žena", legendHub: "Rodinný uzel", legendControls: "1x klik = Označení • 2x klik = Karta osoby • Úprava = tlačítkem Upravit", lastSavedPrefix: "Poslední uložení na server:", cardTitle: "Karta osoby", btnEdit: "Upravit", sectSpouse: "Manžel / Manželka", sectChildren: "Potomci (Děti)", sectParents: "Rodiče", sectEvents: "Další události", sectSources: "Zdroje", btnPhotos: "Fotografie", btnDocs: "Dokumenty", modBasicData: "Základní identifikační údaje", lblTitle: "Titul", phTitle: "Ing., Dr.", lblFirstName: "Jméno", lblMiddleName: "Střední jméno", lblGender: "Pohlaví", optMale: "Muž (M)", optFemale: "Žena (Ž)", optUnknown: "Neznámé", lblLastName: "Příjmení", lblBirthName: "Rodné jméno (za svobodna)", phBirthName: "Kováčová", modDatesPlaces: "Základní data a místa", lblBirthDate: "Datum narození", lblBirthPlace: "Místo narození", lblBirthCountry: "Stát narození", lblDeathDate: "Datum úmrtí (pokud nežije)", lblDeathPlace: "Místo úmrtí", phPlace: "Praha", modFamily: "Propojení rodiny", lblFather: "Otec", lblMother: "Matka", btnAddSpouse: "Přidat partnera", btnAddChild: "Přidat dítě", tabMedia: "Média a Docs", tabEvents: "Události", tabSources: "Zdroje", tabMediaTitle: "Přiložené fotografie a dokumenty", btnUploadPhoto: "Nahrát foto", btnUploadDoc: "Nahrát dokument", tabMediaDesc: "Podporované: .jpg, .png, .pdf, .docx, .txt (Vyberte rádio buttonem titulní fotku)", tabEventsTitle: "Životní události (Školy, Křest, jiné)", btnAddEvent: "Přidat událost", tabSourcesTitle: "Zdroje (URL Odkazy)", btnAddSource: "Přidat zdroj", tabSourcesDesc: "Přidejte max. 25 zdrojů: URL odkaz + popis. Na kartě osoby se zobrazí klikatelný popis, který otevře zdroj v novém okně.", btnDeletePerson: "Vymazat osobu", btnCancel: "Zrušit", btnSavePerson: "Uložit osobu", btnMosaic: "Zobrazit mozaiku", btnSlide: "Zobrazit prezentaci",
+    appDesc: "Hřebenový strom rodokmenu s podporou GEDCOM 7.0 a GEDZIP (.gdz)", dropZoneText: "Přetáhněte sem váš soubor rodokmenu nebo klikněte pro výběr", dropZoneSub: "Podporované formáty: GEDZIP (.gdz), .zip, .ged", btnSelectFile: "Vybrat soubor z počítače", btnSample: "Načíst ukázkový rodokmen", btnNew: "Vytvořit nový rodokmen", footerText: "Genealogy HTML5 Single-File • Žádná data neopouštějí váš prohlížeč", btnAddPerson: "Přidat osobu", btnSaveGdz: "Uložit rodokmen (.gdz)", btnLayout: "Přeskupit", btnMainDiagram: "Zpět na hlavní diagram", btnCandidates: "Kandidáti", btnLinkTree: "Propojit", linkDialogTitle: "Propojení kandidátské větve", linkCandidateLbl: "Kandidát:", linkSelectPerson: "Osoba z rodokmenu", linkRelation: "Vztah kandidáta k osobě", optLinkSpouse: "je partner/ka osoby", optLinkParent: "je rodičem osoby", optLinkChild: "je dítětem osoby", btnLinkConfirm: "Propojit", linkHint: "Celá kandidátská větev se po propojení přesune do hlavního diagramu a zmizí z plátna kandidátů.", msgLinked: "Kandidátská větev byla propojena s rodokmenem.", msgUnlinkedCand: "Větev byla odpojena od rodokmenu – vrátila se na plátno kandidátů.", tLinkSlotFull: "Vybraná osoba už má rodiče v této rodině.", tNoCandidates: "Zatím žádní kandidáti. Přidejte novou osobu tlačítkem „Přidat osobu“.", rodSelectPh: "Vybrat diagram rodu…", rodSelectLbl: "Přímý výběr diagramu podle rodu", rodMainOpt: "Hlavní diagram", rodFamily: "rod {N}", pickerFilterPh: "Filtrovat osobu (jméno / příjmení / rodné příjmení / rok)…", btnExportPdf: "Export do PDF", zoomView: "Lupa & Pohled:", searchPlaceholder: "Jméno, příjmení, rok, místo...", recentEdited: "Naposledy upraveno", statPersons: "Celkem osob:", statFamilies: "Rodin:", legendMale: "Muž", legendFemale: "Žena", legendHub: "Rodinný uzel", legendControls: "1x klik = Označení • 2x klik = Karta osoby • Úprava = tlačítkem Upravit", lastSavedPrefix: "Poslední uložení na server:", cardTitle: "Karta osoby", btnEdit: "Upravit", sectSpouse: "Manžel / Manželka", sectChildren: "Potomci (Děti)", sectParents: "Rodiče", sectEvents: "Další události", sectSources: "Zdroje", btnTimeline: "Časová osa", btnPhotos: "Fotografie", btnDocs: "Dokumenty", modBasicData: "Základní identifikační údaje", lblTitle: "Titul", phTitle: "Ing., Dr.", lblFirstName: "Jméno", lblMiddleName: "Střední jméno", lblGender: "Pohlaví", optMale: "Muž (M)", optFemale: "Žena (Ž)", optUnknown: "Neznámé", lblLastName: "Příjmení", lblBirthName: "Rodné jméno (za svobodna)", phBirthName: "Kováčová", modDatesPlaces: "Základní data a místa", lblBirthDate: "Datum narození", lblBirthPlace: "Místo narození", lblBirthCountry: "Stát narození", lblDeathDate: "Datum úmrtí (pokud nežije)", lblDeathPlace: "Místo úmrtí", phPlace: "Praha", modFamily: "Propojení rodiny", lblFather: "Otec", lblMother: "Matka", btnAddSpouse: "Přidat partnera", btnAddChild: "Přidat dítě", tabMedia: "Média a Docs", tabEvents: "Události", tabSources: "Zdroje", tabMediaTitle: "Přiložené fotografie a dokumenty", btnUploadPhoto: "Nahrát foto", btnUploadDoc: "Nahrát dokument", tabMediaDesc: "Podporované: .jpg, .png, .pdf, .docx, .txt (Vyberte rádio buttonem titulní fotku)", tabEventsTitle: "Životní události (Školy, Křest, jiné)", btnAddEvent: "Přidat událost", tabSourcesTitle: "Zdroje (URL Odkazy)", btnAddSource: "Přidat zdroj", tabSourcesDesc: "Přidejte max. 25 zdrojů: URL odkaz + popis. Na kartě osoby se zobrazí klikatelný popis, který otevře zdroj v novém okně.", btnDeletePerson: "Vymazat osobu", btnCancel: "Zrušit", btnSavePerson: "Uložit osobu", btnMosaic: "Zobrazit mozaiku", btnSlide: "Zobrazit prezentaci",
     tabAddresses: "Adresy", tabAddressesTitle: "Adresy pobytu", btnAddAddress: "Přidat adresu", tabAddressesDesc: "Zadejte aktuální nebo minulé adresy pobytu s datem od-do.", optAddrCurrent: "Aktuální trvalé bydliště", optAddrPerm: "Trvalé bydliště", optAddrTemp: "Dočasná adresa", phAddress: "Ulice, Město, PSČ...", phDateFrom: "Od (rok)", phDateTo: "Do (rok)", sectAddresses: "Adresy", tNoAddresses: "Žádné evidované adresy", tabOccupations: "Povolání", tabOccupationsTitle: "Povolání a zaměstnání", btnAddOccupation: "Přidat povolání", tabOccupationsDesc: "Zadejte povolání, město a období (od – do). Další povolání přidáte tlačítkem plus.", phOccupation: "Povolání", phOccCity: "Město", phOccFrom: "Datum od", phOccTo: "Datum do", occPreferred: "Preferované", sectOccupations: "Povolání", tNoOccupations: "Žádná evidovaná povolání", tabNotes: "Poznámky", tabNotesTitle: "Osobní poznámky", btnAddNote: "Přidat poznámku", tabNotesDesc: "Poznámky upravujte tužkou – otevře se okno s formátováním (odstavce, tučné písmo, kurzíva, seznamy). Zobrazují se na kartě osoby.", phNoteText: "Zadejte text poznámky...",
     tUnknown: "Neznámé", tBorn: "Narození:", tDied: "Úmrtí:", tLives: "Žije", tPlace: "Místo:", tNoSpouse: "Žádný evidovaný svazek", tNoChildren: "Žádné evidované děti", tNoParents: "Neznámí rodiče", tNoEvents: "Žádné další evidované události", tNoSources: "Žádné evidované zdroje", phSourceDesc: "Popis zdroje (zobrazí se na kartě)", tFather: "Otec", tMother: "Matka", tMarr: "Sňatek:", tEvBaptism: "Křest", tEvBasic: "Základní škola", tEvHigh: "Střední škola", tEvUni: "Vysoká škola", tEvOther: "Jiná událost", tNoRecent: "Zatím žádné nedávné úpravy.", tNoSearch: "Nenašla se žádná odpovídající osoba", tNewPerson: "Přidat novou osobu", tEditPerson: "Úprava karty osoby", tOptNoFather: "-- Bez otce / Neznámý --", tOptNoMother: "-- Bez matky / Neznámá --", tOptSelSpouse: "-- Vyberte partnera --", tOptSelChild: "-- Zvolte dítě --", tPhDateMarr: "Datum sňatku", tPhEventName: "Název události", tPhEventDate: "Datum/Rok", tPhEventPlace: "Místo konání", tMainPhoto: "Hlavní foto", tDoc: "Dokument", tNoFiles: "Zatím žádné přiložené soubory.", tMaxSources: "Maximální počet zdrojů (25) byl dosažen.", tMaxSpouses: "Maximální povolený počet partnerů (4) byl dosažen.", tFileBanned: "je spustitelný a nemůže být přiložen.", tNoPhotoDisplay: "K této osobě zatím nebyly přiloženy žádné fotografie.", tMainPhLbl: "(Hlavní fotografie)", tNoDocsDisplay: "K této osobě nejsou přiloženy žádné dokumenty.", tSafeDoc: "Bezpečný přiložený rodinný záznam", tDownload: "Stáhnout", msgLoaded: "Ukázkový rodokmen byl načten s přísným hierarchickým propojením.", msgNew: "Nový rodokmen byl vytvořen.", msgProcess: "Zpracovávám soubor:", msgErrZip: "Archiv neobsahuje hlavní soubor .ged (GEDCOM 7.0).", msgReadErr: "Chyba při čtení souboru:", msgReadOk: "Načteno {X} osob.", msgSaveOk: "Osoba byla úspěšně uložena.", msgDelOk: "Osoba byla vymazána.", msgPrepGdz: "Připravuji GDZ archiv (GEDCOM 7.0)...", msgGdzOk: "GDZ archiv byl úspěšně uložen.", msgGdzErr: "Chyba při ukládání GDZ:", msgPrepPdf: "Generuji vícestránkové PDF...", msgPdfOk: "PDF bylo úspěšně vygenerováno!", msgPdfErr: "Chyba při generování PDF:", msgPdfEmpty: "Rodokmen je prázdný, není co exportovat.", msgNoAutosave: "Nenašla se žádná uložená práce k obnovení.", msgDocDownloadFail: "Převzetí dokumentu se nepodařilo.", pdfBookTitle: "Rodokmen rodiny Sklencar", pdfBookSub: "Kniha rodin podle rodokmenu", pdfBookToc: "O B S A H", pdfBookGenerating: "Generuji PDF knihu…", pdfBookSaved: "PDF kniha byla vytvořena a stažena ({X} stran).", pdfBookFail: "Vytvoření PDF knihy selhalo:", pdfBookSelectTitle: "Výběr rodů do PDF knihy", pdfBookSelectSub: "Označte rody, které chcete zahrnout do vygenerované PDF knihy:", pdfBookAllClans: "Všechny rody", pdfBookBtnGenerate: "Vytvořit PDF knihu", pdfBookNoClanSelected: "Označte alespoň jeden rod pro vytvoření PDF knihy.", sectNotes: "Poznámky", tNoNotes: "Žádné evidované poznámky", noteEditTitle: "Upravit poznámku", btnSaveNote: "Uložit", msgNoteEmpty: "Poznámka nemůže být prázdná.", msgNoteSaved: "Poznámka byla uložena.", noteFmtB: "Tučné písmo", noteFmtI: "Kurzíva", noteFmtU: "Podtržení", noteFmtS: "Přeškrtnuté", noteFmtUl: "Seznam s odrážkami", noteFmtOl: "Číslovaný seznam", noteFmtClear: "Odebrat formátování", noteRichHint: "Nový odstavec vytvoříte klávesou Enter. Maximálně 2000 znaků textu.", msgNoteTooLong: "Poznámka je příliš dlouhá (max 2000 znaků).", tabStory: "Příběh", tabStoryTitle: "Životní příběh osoby", tabStoryDesc: "Jeden životní příběh osoby bez omezení délky textu. Upravíte jej kliknutím na tužku (možnost měnit typ a velikost písma, tučné, šikmé a podtržené písmo). Vloží se i do PDF knihy.", sectStory: "Příběh", tNoStory: "Žádný evidovaný příběh", storyEditTitle: "Upravit příběh osoby", msgStorySaved: "Příběh byl uložen.", storyFontFamily: "Typ písma", storyFontSize: "Velikost písma",
     confirmTitle: "Potvrzení akce", confirmDelPerson: "Opravdu chcete trvale smazat tuto osobu z rodokmenu?", confirmDelFile: "Opravdu chcete odstranit tento soubor?", btnDelete: "Odstranit",
@@ -1152,7 +1172,7 @@ const i18n = {
     aiOpening: "Opening Perplexity.",
     aiOpeningCopied: " If the search does not start by itself, the prompt is copied (Ctrl+V).",
     aiUnknownName: "unknown name",
-    appDesc: "Comb layout family tree supporting GEDCOM 7.0 & GEDZIP (.gdz)", dropZoneText: "Drop your family tree file here or click to browse", dropZoneSub: "Supported formats: GEDZIP (.gdz), .zip, .ged", btnSelectFile: "Select file from computer", btnSample: "Load sample tree", btnNew: "Create new tree", footerText: "Genealogy HTML5 Single-File • No data leaves your browser", btnAddPerson: "Add Person", btnSaveGdz: "Save Tree (.gdz)", btnLayout: "Rearrange Layout", btnMainDiagram: "Back to main diagram", btnCandidates: "Candidates", btnLinkTree: "Link", linkDialogTitle: "Link candidate branch", linkCandidateLbl: "Candidate:", linkSelectPerson: "Person from the family tree", linkRelation: "Candidate's relation to the person", optLinkSpouse: "is the person's partner", optLinkParent: "is the person's parent", optLinkChild: "is the person's child", btnLinkConfirm: "Link", linkHint: "After linking, the whole candidate branch moves to the main diagram and disappears from the candidates canvas.", msgLinked: "The candidate branch has been linked to the family tree.", msgUnlinkedCand: "The branch has been unlinked from the family tree – it returned to the candidates canvas.", tLinkSlotFull: "The selected person already has a parent in this family.", tNoCandidates: "No candidates yet. Add a new person with the „Add Person“ button.", rodSelectPh: "Select family diagram…", rodSelectLbl: "Direct selection of diagram by family", rodMainOpt: "Main diagram", rodFamily: "{N} family", pickerFilterPh: "Filter person (name / surname / birth surname / year)…", btnExportPdf: "Export to PDF", zoomView: "Zoom & View:", searchPlaceholder: "Name, surname, year, place...", recentEdited: "Recently Edited", statPersons: "Total Persons:", statFamilies: "Families:", legendMale: "Male", legendFemale: "Female", legendHub: "Family Node", legendControls: "1x click = Select • 2x click = Person card • Edit = Edit button", lastSavedPrefix: "Last saved to server:", cardTitle: "Person Details", btnEdit: "Edit", sectSpouse: "Spouse", sectChildren: "Children", sectParents: "Parents", sectEvents: "Events", sectSources: "Sources", btnPhotos: "Photos", btnDocs: "Documents", modBasicData: "Basic Information", lblTitle: "Title", phTitle: "Dr., Prof.", lblFirstName: "First Name", lblMiddleName: "Middle Name", lblGender: "Gender", optMale: "Male (M)", optFemale: "Female (F)", optUnknown: "Unknown", lblLastName: "Last Name", lblBirthName: "Birth Name (Maiden)", phBirthName: "Smith", modDatesPlaces: "Dates and Places", lblBirthDate: "Birth Date", lblBirthPlace: "Birth Place", lblBirthCountry: "Birth Country", lblDeathDate: "Death Date (if deceased)", lblDeathPlace: "Death Place", phPlace: "London", modFamily: "Family Connections", lblFather: "Father", lblMother: "Mother", btnAddSpouse: "Add Spouse", btnAddChild: "Add Child", tabMedia: "Media & Docs", tabEvents: "Events", tabSources: "Sources", tabMediaTitle: "Attached Photos and Documents", btnUploadPhoto: "Upload Photo", btnUploadDoc: "Upload Doc", tabMediaDesc: "Supported: .jpg, .png, .pdf, .docx, .txt (Select main photo via radio button)", tabEventsTitle: "Life Events (School, Baptism, etc.)", btnAddEvent: "Add Event", tabSourcesTitle: "Sources (URLs)", btnAddSource: "Add Source", tabSourcesDesc: "Add up to 25 sources: URL + description. The person card shows the clickable description, which opens the source in a new window.", btnDeletePerson: "Delete Person", btnCancel: "Cancel", btnSavePerson: "Save Person", btnMosaic: "Show Mosaic", btnSlide: "Show Slideshow",
+    appDesc: "Comb layout family tree supporting GEDCOM 7.0 & GEDZIP (.gdz)", dropZoneText: "Drop your family tree file here or click to browse", dropZoneSub: "Supported formats: GEDZIP (.gdz), .zip, .ged", btnSelectFile: "Select file from computer", btnSample: "Load sample tree", btnNew: "Create new tree", footerText: "Genealogy HTML5 Single-File • No data leaves your browser", btnAddPerson: "Add Person", btnSaveGdz: "Save Tree (.gdz)", btnLayout: "Rearrange Layout", btnMainDiagram: "Back to main diagram", btnCandidates: "Candidates", btnLinkTree: "Link", linkDialogTitle: "Link candidate branch", linkCandidateLbl: "Candidate:", linkSelectPerson: "Person from the family tree", linkRelation: "Candidate's relation to the person", optLinkSpouse: "is the person's partner", optLinkParent: "is the person's parent", optLinkChild: "is the person's child", btnLinkConfirm: "Link", linkHint: "After linking, the whole candidate branch moves to the main diagram and disappears from the candidates canvas.", msgLinked: "The candidate branch has been linked to the family tree.", msgUnlinkedCand: "The branch has been unlinked from the family tree – it returned to the candidates canvas.", tLinkSlotFull: "The selected person already has a parent in this family.", tNoCandidates: "No candidates yet. Add a new person with the „Add Person“ button.", rodSelectPh: "Select family diagram…", rodSelectLbl: "Direct selection of diagram by family", rodMainOpt: "Main diagram", rodFamily: "{N} family", pickerFilterPh: "Filter person (name / surname / birth surname / year)…", btnExportPdf: "Export to PDF", zoomView: "Zoom & View:", searchPlaceholder: "Name, surname, year, place...", recentEdited: "Recently Edited", statPersons: "Total Persons:", statFamilies: "Families:", legendMale: "Male", legendFemale: "Female", legendHub: "Family Node", legendControls: "1x click = Select • 2x click = Person card • Edit = Edit button", lastSavedPrefix: "Last saved to server:", cardTitle: "Person Details", btnEdit: "Edit", sectSpouse: "Spouse", sectChildren: "Children", sectParents: "Parents", sectEvents: "Events", sectSources: "Sources", btnTimeline: "Timeline", btnPhotos: "Photos", btnDocs: "Documents", modBasicData: "Basic Information", lblTitle: "Title", phTitle: "Dr., Prof.", lblFirstName: "First Name", lblMiddleName: "Middle Name", lblGender: "Gender", optMale: "Male (M)", optFemale: "Female (F)", optUnknown: "Unknown", lblLastName: "Last Name", lblBirthName: "Birth Name (Maiden)", phBirthName: "Smith", modDatesPlaces: "Dates and Places", lblBirthDate: "Birth Date", lblBirthPlace: "Birth Place", lblBirthCountry: "Birth Country", lblDeathDate: "Death Date (if deceased)", lblDeathPlace: "Death Place", phPlace: "London", modFamily: "Family Connections", lblFather: "Father", lblMother: "Mother", btnAddSpouse: "Add Spouse", btnAddChild: "Add Child", tabMedia: "Media & Docs", tabEvents: "Events", tabSources: "Sources", tabMediaTitle: "Attached Photos and Documents", btnUploadPhoto: "Upload Photo", btnUploadDoc: "Upload Doc", tabMediaDesc: "Supported: .jpg, .png, .pdf, .docx, .txt (Select main photo via radio button)", tabEventsTitle: "Life Events (School, Baptism, etc.)", btnAddEvent: "Add Event", tabSourcesTitle: "Sources (URLs)", btnAddSource: "Add Source", tabSourcesDesc: "Add up to 25 sources: URL + description. The person card shows the clickable description, which opens the source in a new window.", btnDeletePerson: "Delete Person", btnCancel: "Cancel", btnSavePerson: "Save Person", btnMosaic: "Show Mosaic", btnSlide: "Show Slideshow",
     tabAddresses: "Addresses", tabAddressesTitle: "Residence Addresses", btnAddAddress: "Add Address", tabAddressesDesc: "Enter current or past residence addresses with dates.", optAddrCurrent: "Current Permanent", optAddrPerm: "Permanent", optAddrTemp: "Temporary", phAddress: "Street, City, Zip...", phDateFrom: "From (Year)", phDateTo: "To (Year)", sectAddresses: "Addresses", tNoAddresses: "No addresses recorded", tabOccupations: "Occupation", tabOccupationsTitle: "Occupations", btnAddOccupation: "Add Occupation", tabOccupationsDesc: "Enter occupation, city and period (from – to). Use the plus button to add another one.", phOccupation: "Occupation", phOccCity: "City", phOccFrom: "Date from", phOccTo: "Date to", occPreferred: "Preferred", sectOccupations: "Occupations", tNoOccupations: "No occupations recorded", tabNotes: "Notes", tabNotesTitle: "Personal Notes", btnAddNote: "Add Note", tabNotesDesc: "Edit notes with the pencil – it opens a formatting window (paragraphs, bold, italic, lists). They are shown on the person card.", phNoteText: "Enter note text...",
     tUnknown: "Unknown", tBorn: "Born:", tDied: "Died:", tLives: "Living", tPlace: "Place:", tNoSpouse: "No spouse recorded", tNoChildren: "No children recorded", tNoParents: "Unknown parents", tNoEvents: "No other events recorded", tNoSources: "No sources recorded", phSourceDesc: "Source description (shown on card)", tFather: "Father", tMother: "Mother", tMarr: "Marriage:", tEvBaptism: "Baptism", tEvBasic: "Elementary School", tEvHigh: "High School", tEvUni: "University", tEvOther: "Other Event", tNoRecent: "No recent edits yet.", tNoSearch: "No matching person found", tNewPerson: "Add New Person", tEditPerson: "Edit Person Details", tOptNoFather: "-- No father / Unknown --", tOptNoMother: "-- No mother / Unknown --", tOptSelSpouse: "-- Select Spouse --", tOptSelChild: "-- Select Child --", tPhDateMarr: "Marriage Date", tPhEventName: "Event Name", tPhEventDate: "Date/Year", tPhEventPlace: "Location", tMainPhoto: "Main Photo", tDoc: "Document", tNoFiles: "No files attached yet.", tMaxSources: "Maximum number of sources (25) reached.", tMaxSpouses: "Maximum allowed partners (4) reached.", tFileBanned: "is executable and cannot be attached.", tNoPhotoDisplay: "No photos attached to this person yet.", tMainPhLbl: "(Main Photo)", tNoDocsDisplay: "No documents attached to this person.", tSafeDoc: "Safe attached family record", tDownload: "Download", msgLoaded: "Sample tree loaded with strict hierarchical layout.", msgNew: "New tree created.", msgProcess: "Processing file:", msgErrZip: "Archive missing main .ged file (GEDCOM 7.0).", msgReadErr: "Error reading file:", msgReadOk: "Loaded {X} persons.", msgSaveOk: "Person saved successfully.", msgDelOk: "Person deleted.", msgPrepGdz: "Preparing GDZ archive (GEDCOM 7.0)...", msgGdzOk: "GDZ archive saved successfully.", msgGdzErr: "Error saving GDZ:", msgPrepPdf: "Generating multi-page PDF...", msgPdfOk: "PDF generated successfully!", msgPdfErr: "Error generating PDF:", msgPdfEmpty: "Tree is empty, nothing to export.", msgNoAutosave: "No saved work found to restore.", msgDocDownloadFail: "Document download failed.", pdfBookTitle: "Family Tree of the Sklencar Family", pdfBookSub: "Book of families by the family tree", pdfBookToc: "C O N T E N T S", pdfBookGenerating: "Generating PDF book…", pdfBookSaved: "PDF book created and downloaded ({X} pages).", pdfBookFail: "PDF book creation failed:", pdfBookSelectTitle: "Select families for PDF book", pdfBookSelectSub: "Select the family lines (clans) to include in the generated PDF book:", pdfBookAllClans: "All families (clans)", pdfBookBtnGenerate: "Create PDF book", pdfBookNoClanSelected: "Please select at least one family line to create the PDF book.", sectNotes: "Notes", tNoNotes: "No notes recorded", noteEditTitle: "Edit note", btnSaveNote: "Save", msgNoteEmpty: "The note cannot be empty.", msgNoteSaved: "Note saved.", noteFmtB: "Bold", noteFmtI: "Italic", noteFmtU: "Underline", noteFmtS: "Strikethrough", noteFmtUl: "Bulleted list", noteFmtOl: "Numbered list", noteFmtClear: "Clear formatting", noteRichHint: "Press Enter for a new paragraph. Maximum 2000 characters of text.", msgNoteTooLong: "The note is too long (max 2000 characters).", tabStory: "Story", tabStoryTitle: "Life Story", tabStoryDesc: "A single life story of unlimited length. Click the pencil to edit (font family, font size, bold, italic, underline). Included in the PDF book.", sectStory: "Story", tNoStory: "No story recorded", storyEditTitle: "Edit person's story", msgStorySaved: "Story saved.", storyFontFamily: "Font family", storyFontSize: "Font size",
     confirmTitle: "Confirm Action", confirmDelPerson: "Are you sure you want to permanently delete this person?", confirmDelFile: "Are you sure you want to delete this file?", btnDelete: "Delete",
@@ -1228,7 +1248,7 @@ const i18n = {
     aiOpening: "Perplexity wird geöffnet.",
     aiOpeningCopied: " Falls die Suche nicht automatisch startet, wurde der Prompt kopiert (Strg+V).",
     aiUnknownName: "unbekannter Name",
-    appDesc: "Kamm-Stammbaum mit Unterstützung für GEDCOM 7.0 & GEDZIP (.gdz)", dropZoneText: "Stammbaumdatei hier ablegen oder zum Durchsuchen klicken", dropZoneSub: "Unterstützte Formate: GEDZIP (.gdz), .zip, .ged", btnSelectFile: "Datei vom Computer auswählen", btnSample: "Beispiel-Stammbaum laden", btnNew: "Neuen Stammbaum erstellen", footerText: "Genealogy HTML5 Single-File • Keine Daten verlassen Ihren Browser", btnAddPerson: "Person hinzufügen", btnSaveGdz: "Stammbaum speichern (.gdz)", btnLayout: "Neu anordnen", btnMainDiagram: "Zurück zum Hauptdiagramm", btnCandidates: "Kandidaten", btnLinkTree: "Verbinden", linkDialogTitle: "Kandidaten-Zweig verbinden", linkCandidateLbl: "Kandidat:", linkSelectPerson: "Person aus dem Stammbaum", linkRelation: "Beziehung des Kandidaten zur Person", optLinkSpouse: "ist Partner/in der Person", optLinkParent: "ist Elternteil der Person", optLinkChild: "ist Kind der Person", btnLinkConfirm: "Verbinden", linkHint: "Nach dem Verbinden wandert der ganze Kandidaten-Zweig ins Hauptdiagramm und verschwindet von der Kandidatenfläche.", msgLinked: "Der Kandidaten-Zweig wurde mit dem Stammbaum verbunden.", msgUnlinkedCand: "Der Zweig wurde vom Stammbaum getrennt – er ist zurück auf der Kandidatenfläche.", tLinkSlotFull: "Die gewählte Person hat bereits ein Elternteil in dieser Familie.", tNoCandidates: "Noch keine Kandidaten. Fügen Sie eine neue Person mit „Person hinzufügen“ hinzu.", rodSelectPh: "Familien-Diagramm wählen…", rodSelectLbl: "Direkte Auswahl des Diagramms nach Familie", rodMainOpt: "Hauptdiagramm", rodFamily: "Familie {N}", pickerFilterPh: "Person filtern (Name / Nachname / Geburtsname / Jahr)…", btnExportPdf: "Als PDF exportieren", zoomView: "Zoom & Ansicht:", searchPlaceholder: "Name, Nachname, Jahr, Ort...", recentEdited: "Zuletzt bearbeitet", statPersons: "Personen gesamt:", statFamilies: "Familien:", legendMale: "Männlich", legendFemale: "Weiblich", legendHub: "Familienknoten", legendControls: "1x Klick = Auswählen • 2x Klick = Personenkarte • Bearbeiten = Button Bearbeiten", lastSavedPrefix: "Zuletzt auf dem Server gespeichert:", cardTitle: "Personendetails", btnEdit: "Bearbeiten", sectSpouse: "Ehepartner", sectChildren: "Kinder", sectParents: "Eltern", sectEvents: "Ereignisse", sectSources: "Quellen", btnPhotos: "Fotos", btnDocs: "Dokumente", modBasicData: "Grundlegende Informationen", lblTitle: "Titel", phTitle: "Dr., Prof.", lblFirstName: "Vorname", lblMiddleName: "Zweiter Vorname", lblGender: "Geschlecht", optMale: "Männlich (M)", optFemale: "Weiblich (F)", optUnknown: "Unbekannt", lblLastName: "Nachname", lblBirthName: "Geburtsname", phBirthName: "Müller", modDatesPlaces: "Daten und Orte", lblBirthDate: "Geburtsdatum", lblBirthPlace: "Geburtsort", lblBirthCountry: "Geburtsland", lblDeathDate: "Todesdatum (falls verstorben)", lblDeathPlace: "Sterbeort", phPlace: "Berlin", modFamily: "Familienverbindungen", lblFather: "Vater", lblMother: "Mutter", btnAddSpouse: "Partner hinzufügen", btnAddChild: "Kind hinzufügen", tabMedia: "Medien & Docs", tabEvents: "Ereignisse", tabSources: "Quellen", tabMediaTitle: "Angehängte Fotos und Dokumente", btnUploadPhoto: "Foto hochladen", btnUploadDoc: "Dok. hochladen", tabMediaDesc: "Unterstützt: .jpg, .png, .pdf, .docx, .txt (Hauptfoto per Radiobutton wählen)", tabEventsTitle: "Lebensereignisse (Schule, Taufe, etc.)", btnAddEvent: "Ereignis hinzufügen", tabSourcesTitle: "Quellen (URLs)", btnAddSource: "Quelle hinzufügen", tabSourcesDesc: "Fügen Sie bis zu 25 Quellen hinzu: URL + Beschreibung. Auf der Personenkarte erscheint die klickbare Beschreibung, die die Quelle in einem neuen Fenster öffnet.", btnDeletePerson: "Person löschen", btnCancel: "Abbrechen", btnSavePerson: "Person speichern", btnMosaic: "Mosaik anzeigen", btnSlide: "Diashow anzeigen",
+    appDesc: "Kamm-Stammbaum mit Unterstützung für GEDCOM 7.0 & GEDZIP (.gdz)", dropZoneText: "Stammbaumdatei hier ablegen oder zum Durchsuchen klicken", dropZoneSub: "Unterstützte Formate: GEDZIP (.gdz), .zip, .ged", btnSelectFile: "Datei vom Computer auswählen", btnSample: "Beispiel-Stammbaum laden", btnNew: "Neuen Stammbaum erstellen", footerText: "Genealogy HTML5 Single-File • Keine Daten verlassen Ihren Browser", btnAddPerson: "Person hinzufügen", btnSaveGdz: "Stammbaum speichern (.gdz)", btnLayout: "Neu anordnen", btnMainDiagram: "Zurück zum Hauptdiagramm", btnCandidates: "Kandidaten", btnLinkTree: "Verbinden", linkDialogTitle: "Kandidaten-Zweig verbinden", linkCandidateLbl: "Kandidat:", linkSelectPerson: "Person aus dem Stammbaum", linkRelation: "Beziehung des Kandidaten zur Person", optLinkSpouse: "ist Partner/in der Person", optLinkParent: "ist Elternteil der Person", optLinkChild: "ist Kind der Person", btnLinkConfirm: "Verbinden", linkHint: "Nach dem Verbinden wandert der ganze Kandidaten-Zweig ins Hauptdiagramm und verschwindet von der Kandidatenfläche.", msgLinked: "Der Kandidaten-Zweig wurde mit dem Stammbaum verbunden.", msgUnlinkedCand: "Der Zweig wurde vom Stammbaum getrennt – er ist zurück auf der Kandidatenfläche.", tLinkSlotFull: "Die gewählte Person hat bereits ein Elternteil in dieser Familie.", tNoCandidates: "Noch keine Kandidaten. Fügen Sie eine neue Person mit „Person hinzufügen“ hinzu.", rodSelectPh: "Familien-Diagramm wählen…", rodSelectLbl: "Direkte Auswahl des Diagramms nach Familie", rodMainOpt: "Hauptdiagramm", rodFamily: "Familie {N}", pickerFilterPh: "Person filtern (Name / Nachname / Geburtsname / Jahr)…", btnExportPdf: "Als PDF exportieren", zoomView: "Zoom & Ansicht:", searchPlaceholder: "Name, Nachname, Jahr, Ort...", recentEdited: "Zuletzt bearbeitet", statPersons: "Personen gesamt:", statFamilies: "Familien:", legendMale: "Männlich", legendFemale: "Weiblich", legendHub: "Familienknoten", legendControls: "1x Klick = Auswählen • 2x Klick = Personenkarte • Bearbeiten = Button Bearbeiten", lastSavedPrefix: "Zuletzt auf dem Server gespeichert:", cardTitle: "Personendetails", btnEdit: "Bearbeiten", sectSpouse: "Ehepartner", sectChildren: "Kinder", sectParents: "Eltern", sectEvents: "Ereignisse", sectSources: "Quellen", btnTimeline: "Zeitleiste", btnPhotos: "Fotos", btnDocs: "Dokumente", modBasicData: "Grundlegende Informationen", lblTitle: "Titel", phTitle: "Dr., Prof.", lblFirstName: "Vorname", lblMiddleName: "Zweiter Vorname", lblGender: "Geschlecht", optMale: "Männlich (M)", optFemale: "Weiblich (F)", optUnknown: "Unbekannt", lblLastName: "Nachname", lblBirthName: "Geburtsname", phBirthName: "Müller", modDatesPlaces: "Daten und Orte", lblBirthDate: "Geburtsdatum", lblBirthPlace: "Geburtsort", lblBirthCountry: "Geburtsland", lblDeathDate: "Todesdatum (falls verstorben)", lblDeathPlace: "Sterbeort", phPlace: "Berlin", modFamily: "Familienverbindungen", lblFather: "Vater", lblMother: "Mutter", btnAddSpouse: "Partner hinzufügen", btnAddChild: "Kind hinzufügen", tabMedia: "Medien & Docs", tabEvents: "Ereignisse", tabSources: "Quellen", tabMediaTitle: "Angehängte Fotos und Dokumente", btnUploadPhoto: "Foto hochladen", btnUploadDoc: "Dok. hochladen", tabMediaDesc: "Unterstützt: .jpg, .png, .pdf, .docx, .txt (Hauptfoto per Radiobutton wählen)", tabEventsTitle: "Lebensereignisse (Schule, Taufe, etc.)", btnAddEvent: "Ereignis hinzufügen", tabSourcesTitle: "Quellen (URLs)", btnAddSource: "Quelle hinzufügen", tabSourcesDesc: "Fügen Sie bis zu 25 Quellen hinzu: URL + Beschreibung. Auf der Personenkarte erscheint die klickbare Beschreibung, die die Quelle in einem neuen Fenster öffnet.", btnDeletePerson: "Person löschen", btnCancel: "Abbrechen", btnSavePerson: "Person speichern", btnMosaic: "Mosaik anzeigen", btnSlide: "Diashow anzeigen",
     tabAddresses: "Adressen", tabAddressesTitle: "Wohnadressen", btnAddAddress: "Adresse hinzufügen", tabAddressesDesc: "Geben Sie aktuelle oder vergangene Wohnadressen mit Daten ein.", optAddrCurrent: "Aktueller Wohnsitz", optAddrPerm: "Hauptwohnsitz", optAddrTemp: "Zweitwohnsitz", phAddress: "Straße, Stadt, PLZ...", phDateFrom: "Von (Jahr)", phDateTo: "Bis (Jahr)", sectAddresses: "Adressen", tNoAddresses: "Keine Adressen erfasst", tabOccupations: "Beruf", tabOccupationsTitle: "Berufe", btnAddOccupation: "Beruf hinzufügen", tabOccupationsDesc: "Beruf, Ort und Zeitraum (von – bis) eingeben. Mit dem Plus-Button fügen Sie weitere hinzu.", phOccupation: "Beruf", phOccCity: "Ort", phOccFrom: "Datum von", phOccTo: "Datum bis", occPreferred: "Bevorzugt", sectOccupations: "Berufe", tNoOccupations: "Keine Berufe erfasst", tabNotes: "Notizen", tabNotesTitle: "Persönliche Notizen", btnAddNote: "Notiz hinzufügen", tabNotesDesc: "Notizen mit dem Stift bearbeiten – es öffnet sich ein Fenster mit Formatierung (Absätze, Fett, Kursiv, Listen). Sie werden auf der Personenkarte angezeigt.", phNoteText: "Notiztext eingeben...",
     tUnknown: "Unbekannt", tBorn: "Geboren:", tDied: "Gestorben:", tLives: "Lebend", tPlace: "Ort:", tNoSpouse: "Kein Partner erfasst", tNoChildren: "Keine Kinder erfasst", tNoParents: "Unbekannte Eltern", tNoEvents: "Keine weiteren Ereignisse erfasst", tNoSources: "Keine Quellen erfasst", phSourceDesc: "Quellenbeschreibung (auf der Personenkarte)", tFather: "Vater", tMother: "Mutter", tMarr: "Heirat:", tEvBaptism: "Taufe", tEvBasic: "Grundschule", tEvHigh: "Gymnasium", tEvUni: "Universität", tEvOther: "Anderes Ereignis", tNoRecent: "Noch keine kürzlichen Bearbeitungen.", tNoSearch: "Keine passende Person gefunden", tNewPerson: "Neue Person hinzufügen", tEditPerson: "Personendetails bearbeiten", tOptNoFather: "-- Kein Vater / Unbekannt --", tOptNoMother: "-- Keine Mutter / Unbekannt --", tOptSelSpouse: "-- Partner auswählen --", tOptSelChild: "-- Kind auswählen --", tPhDateMarr: "Heiratsdatum", tPhEventName: "Ereignisname", tPhEventDate: "Datum/Jahr", tPhEventPlace: "Ort", tMainPhoto: "Hauptfoto", tDoc: "Dokument", tNoFiles: "Noch keine Dateien angehängt.", tMaxSources: "Maximale Anzahl an Quellen (25) erreicht.", tMaxSpouses: "Maximal erlaubte Partner (4) erreicht.", tFileBanned: "ist ausführbar und kann nicht angehängt werden.", tNoPhotoDisplay: "Dieser Person sind noch keine Fotos zugeordnet.", tMainPhLbl: "(Hauptfoto)", tNoDocsDisplay: "Dieser Person sind keine Dokumente zugeordnet.", tSafeDoc: "Sicherer angehängter Familienbeleg", tDownload: "Herunterladen", msgLoaded: "Beispiel-Stammbaum mit streng hierarchischem Layout geladen.", msgNew: "Neuer Stammbaum erstellt.", msgProcess: "Datei wird verarbeitet:", msgErrZip: "Archiv fehlt Haupt-.ged-Datei (GEDCOM 7.0).", msgReadErr: "Fehler beim Lesen der Datei:", msgReadOk: "{X} Personen geladen.", msgSaveOk: "Person erfolgreich gespeichert.", msgDelOk: "Person gelöscht.", msgPrepGdz: "Bereite GDZ-Archiv vor (GEDCOM 7.0)...", msgGdzOk: "GDZ-Archiv erfolgreich gespeichert.", msgGdzErr: "Fehler beim Speichern von GDZ:", msgPrepPdf: "Generiere mehrseitiges PDF...", msgPdfOk: "PDF erfolgreich generiert!", msgPdfErr: "Fehler beim Generieren der PDF:", msgPdfEmpty: "Stammbaum ist leer, nichts zu exportieren.", msgNoAutosave: "Keine gespeicherte Arbeit zum Wiederherstellen gefunden.", msgDocDownloadFail: "Dokument konnte nicht heruntergeladen werden.", pdfBookTitle: "Stammbaum der Familie Sklencar", pdfBookSub: "Buch der Familien nach dem Stammbaum", pdfBookToc: "I N H A L T", pdfBookGenerating: "PDF-Buch wird erstellt…", pdfBookSaved: "PDF-Buch erstellt und heruntergeladen ({X} Seiten).", pdfBookFail: "Erstellen des PDF-Buchs fehlgeschlagen:", pdfBookSelectTitle: "Familien für PDF-Buch auswählen", pdfBookSelectSub: "Wählen Sie die Familien (Sippen) aus, die im PDF-Buch enthalten sein sollen:", pdfBookAllClans: "Alle Familien", pdfBookBtnGenerate: "PDF-Buch erstellen", pdfBookNoClanSelected: "Bitte wählen Sie mindestens eine Familie für das PDF-Buch aus.", sectNotes: "Notizen", tNoNotes: "Keine Notizen erfasst", noteEditTitle: "Notiz bearbeiten", btnSaveNote: "Speichern", msgNoteEmpty: "Die Notiz darf nicht leer sein.", msgNoteSaved: "Notiz gespeichert.", noteFmtB: "Fett", noteFmtI: "Kursiv", noteFmtU: "Unterstrichen", noteFmtS: "Durchgestrichen", noteFmtUl: "Aufzählung", noteFmtOl: "Nummerierte Liste", noteFmtClear: "Formatierung entfernen", noteRichHint: "Mit Enter erstellen Sie einen neuen Absatz. Maximal 2000 Textzeichen.", msgNoteTooLong: "Die Notiz ist zu lang (max. 2000 Zeichen).", tabStory: "Geschichte", tabStoryTitle: "Lebensgeschichte", tabStoryDesc: "Eine Lebensgeschichte ohne Längenbegrenzung. Mit dem Stift bearbeiten (Schriftart, Schriftgröße, Fett, Kursiv, Unterstrichen). Wird ins PDF-Buch übernommen.", sectStory: "Geschichte", tNoStory: "Keine Geschichte erfasst", storyEditTitle: "Geschichte bearbeiten", msgStorySaved: "Geschichte gespeichert.", storyFontFamily: "Schriftart", storyFontSize: "Schriftgröße",
     confirmTitle: "Aktion bestätigen", confirmDelPerson: "Möchten Sie diese Person wirklich dauerhaft löschen?", confirmDelFile: "Möchten Sie diese Datei wirklich löschen?", btnDelete: "Löschen",
@@ -1402,6 +1422,142 @@ function createNewTree() {
   treeData = { fileName: "Novy_Rodokmen.gdz", persons: { "@I1@": p1 }, families: {}, files: {} };
   originalTreeData = JSON.parse(JSON.stringify(treeData));
   recentEditedIds = ["@I1@"]; launchWorkspace(); autoLayoutTree(true); showToast(t('msgNew'), "success"); autoSaveNow();
+}
+
+// ===== Časová os osoby =====
+const CAS_I18N = {
+  sk:{title:'Časová os',family:'Rodinné udalosti',notes:'Dátumy z poznámok',save:'Uložiť do MD',close:'Zavrieť',birth:'Narodenie',death:'Úmrtie',marriage:'Sobáš',child:'Narodenie dieťaťa',dFather:'Úmrtie otca',dMother:'Úmrtie matky',dSpouse:'Úmrtie partnera',dChild:'Úmrtie dieťaťa',addr:'Bydlisko',occ:'Povolanie',note:'Z poznámky',nodate:'Bez dátumu',bio:'Životopis',age:'vek',empty:'Žiadne udalosti.'},
+  cs:{title:'Časová osa',family:'Rodinné události',notes:'Data z poznámek',save:'Uložit do MD',close:'Zavřít',birth:'Narození',death:'Úmrtí',marriage:'Sňatek',child:'Narození dítěte',dFather:'Úmrtí otce',dMother:'Úmrtí matky',dSpouse:'Úmrtí partnera',dChild:'Úmrtí dítěte',addr:'Bydliště',occ:'Povolání',note:'Z poznámky',nodate:'Bez data',bio:'Životopis',age:'věk',empty:'Žádné události.'},
+  en:{title:'Timeline',family:'Family events',notes:'Dates from notes',save:'Save as MD',close:'Close',birth:'Birth',death:'Death',marriage:'Marriage',child:'Birth of a child',dFather:'Death of father',dMother:'Death of mother',dSpouse:'Death of partner',dChild:'Death of a child',addr:'Residence',occ:'Occupation',note:'From a note',nodate:'No date',bio:'Biography',age:'age',empty:'No events.'},
+  de:{title:'Zeitleiste',family:'Familienereignisse',notes:'Daten aus Notizen',save:'Als MD speichern',close:'Schließen',birth:'Geburt',death:'Tod',marriage:'Heirat',child:'Geburt eines Kindes',dFather:'Tod des Vaters',dMother:'Tod der Mutter',dSpouse:'Tod des Partners',dChild:'Tod eines Kindes',addr:'Wohnort',occ:'Beruf',note:'Aus einer Notiz',nodate:'Ohne Datum',bio:'Lebenslauf',age:'Alter',empty:'Keine Ereignisse.'}
+};
+const casT = k => (CAS_I18N[currentLang] || CAS_I18N.sk)[k];
+let casOsobaId = null;
+// Rozpozná 15.03.1950, 3.1950, 1950-03-15, 12 MAR 1950 aj samotný rok. Vráti {y, m, d} alebo null.
+function casDatum(text) {
+  const s = String(text || '').toUpperCase(); let r;
+  const ok = (y, m, d) => ({ y: +y, m: (+m >= 1 && +m <= 12) ? +m : 0, d: (+d >= 1 && +d <= 31) ? +d : 0 });
+  if ((r = s.match(/(?<!\d)(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})(?!\d)/))) return ok(r[3], r[2], r[1]);
+  if ((r = s.match(/(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/))) return ok(r[1], r[2], r[3]);
+  const mes = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+  if ((r = s.match(/(?:(\d{1,2})\s+)?\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\s+(\d{4})/))) return ok(r[3], mes.indexOf(r[2]) + 1, r[1]);
+  if ((r = s.match(/(?<![\d.])(\d{1,2})[./]\s*(\d{4})(?!\d)/))) return ok(r[2], r[1], 0);
+  if ((r = s.match(/(?<!\d)(1[5-9]\d\d|20\d\d)(?!\d)/))) return ok(r[1], 0, 0);
+  return null;
+}
+const casKluc = x => x.y * 10000 + x.m * 100 + x.d;
+const casMeno = p => [p.title, p.firstName, p.middleName, p.lastName].filter(Boolean).join(' ').trim() || '?';
+function casVek(nar, x) {
+  if (!nar || !x) return null;
+  let v = x.y - nar.y;
+  if (nar.m && x.m && (x.m < nar.m || (x.m === nar.m && nar.d && x.d && x.d < nar.d))) v--;
+  return v >= 0 ? v : null;
+}
+// Pozbiera udalosti osoby; vráti { datovane, bezDatumu }.
+function casUdalosti(p, volby) {
+  const zoznam = [], nar = casDatum(p.birthDate), umr = casDatum(p.deathDate);
+  const pridaj = (druh, ikona, nazov, datumText, detail, extra = {}) => zoznam.push({ druh, ikona, nazov, datumText: String(datumText || '').trim(), datum: casDatum(datumText), detail: (detail || '').trim(), ...extra });
+  const miesto = (...c) => c.filter(Boolean).join(', ');
+  const rozsah = (a, b) => (a || b) ? `${a || '?'} – ${b || ''}`.trim() : '';
+  if (p.birthDate || p.birthPlace) pridaj('birth', '👶', casT('birth'), p.birthDate, miesto(p.birthPlace, p.birthCountry));
+  (p.events || []).forEach(ev => {
+    const typy = { BAPM: ['tEvBaptism', '💧'], EDUC_ZS: ['tEvBasic', '🏫'], EDUC_SS: ['tEvHigh', '📘'], EDUC_VS: ['tEvUni', '🎓'] };
+    const typ = typy[ev.type];
+    pridaj('event', typ ? typ[1] : '📌', typ ? t(typ[0]) : (ev.title || t('tEvOther')), ev.date, ev.place);
+  });
+  (p.addresses || []).forEach(a => { if (a.address || a.dateFrom) pridaj('address', '🏠', casT('addr'), a.dateFrom || a.dateTo, a.address, { obdobie: rozsah(a.dateFrom, a.dateTo) }); });
+  (p.occupations || []).forEach(o => { if (o.title || o.city) pridaj('occupation', '💼', casT('occ'), o.dateFrom || o.dateTo, miesto(o.title, o.city), { obdobie: rozsah(o.dateFrom, o.dateTo) }); });
+  const partneri = getSpousesOf(p.id);
+  partneri.forEach(s => pridaj('marriage', '💍', casT('marriage'), s.marrDate, casMeno(s.person)));
+  if (volby.rodina) {
+    // len to, čo sa stalo počas života osoby
+    const pocas = d => { const x = casDatum(d); return x && (!nar || x.y >= nar.y) && (!umr || x.y <= umr.y); };
+    getChildrenOf(p.id).forEach(c => {
+      if (casDatum(c.birthDate)) pridaj('family', '🍼', casT('child'), c.birthDate, miesto(casMeno(c), c.birthPlace));
+      if (pocas(c.deathDate)) pridaj('family', '🕯️', casT('dChild'), c.deathDate, casMeno(c));
+    });
+    const rod = getParentsOf(p.id);
+    [[rod.father, 'dFather'], [rod.mother, 'dMother']].forEach(([o, k]) => { if (o && pocas(o.deathDate)) pridaj('family', '🕯️', casT(k), o.deathDate, casMeno(o)); });
+    partneri.forEach(s => { if (pocas(s.person.deathDate)) pridaj('family', '🕯️', casT('dSpouse'), s.person.deathDate, casMeno(s.person)); });
+  }
+  if (volby.poznamky) {
+    (p.notes || []).forEach(n => {
+      // delí na vety, ale nie za bodkou v dátume (1. 9. 1906)
+      storyPlain(n).split(/\n+|(?<=[^\d\s][.!?])\s+(?=\p{Lu}|\d)/u).forEach(veta => {
+        const m = veta.match(/(?:\d{1,2}\.\s*){0,2}(?<!\d)(?:1[5-9]\d\d|20\d\d)(?!\d)/);
+        if (m) pridaj('note', '📝', casT('note'), m[0], veta);
+      });
+    });
+  }
+  if (p.deathDate || p.deathPlace) pridaj('death', '✝', casT('death'), p.deathDate, p.deathPlace);
+  zoznam.forEach(u => { u.vek = u.druh === 'birth' ? null : casVek(nar, u.datum); });
+  const poradie = u => u.druh === 'birth' ? -1 : casKluc(u.datum);
+  return {
+    datovane: zoznam.filter(u => u.datum).sort((a, b) => poradie(a) - poradie(b) || (a.druh === 'death') - (b.druh === 'death')),
+    bezDatumu: zoznam.filter(u => !u.datum)
+  };
+}
+const casVolby = () => ({ rodina: document.getElementById('casRodina').checked, poznamky: document.getElementById('casPoznamky').checked });
+function casVykresli() {
+  const p = treeData.persons[casOsobaId]; if (!p) return;
+  document.getElementById('casNadpis').textContent = `${casT('title')} – ${casMeno(p)}`;
+  document.getElementById('casRodinaText').textContent = casT('family');
+  document.getElementById('casPoznamkyText').textContent = casT('notes');
+  document.getElementById('casUlozit').textContent = casT('save');
+  document.getElementById('casZavriet').title = casT('close');
+  const { datovane, bezDatumu } = casUdalosti(p, casVolby());
+  const polozka = u => `<li style="position:relative;padding:0 0 14px 34px;${u.druh === 'family' || u.druh === 'note' ? 'opacity:.8;' : ''}">
+    <span style="position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;background:#eef2ff;border:1px solid #c7d2fe;display:flex;align-items:center;justify-content:center;font-size:12px">${u.ikona}</span>
+    <div class="text-xs font-bold text-indigo-700">${esc(u.obdobie || u.datumText || '')}${u.vek !== null ? `<span class="font-normal text-slate-400"> · ${casT('age')} ${u.vek}</span>` : ''}</div>
+    <div class="text-sm font-semibold text-slate-800">${esc(u.nazov)}</div>
+    ${u.detail ? `<div class="text-xs text-slate-500 break-words">${esc(u.detail)}</div>` : ''}</li>`;
+  const os = list => `<ul style="position:relative;list-style:none;margin:0;padding:0"><span style="position:absolute;left:12px;top:4px;bottom:18px;width:2px;background:#e0e7ff"></span>${list.map(polozka).join('')}</ul>`;
+  let html = datovane.length ? os(datovane) : (bezDatumu.length ? '' : `<p class="text-xs text-slate-400 italic">${casT('empty')}</p>`);
+  if (bezDatumu.length) html += `<h4 class="text-xs font-bold uppercase text-slate-500 mt-3 mb-2">${casT('nodate')}</h4>${os(bezDatumu)}`;
+  if (p.story && storyPlain(p.story)) html += `<h4 class="text-xs font-bold uppercase text-slate-500 mt-4 mb-2 pt-3 border-t border-slate-200">${casT('bio')}</h4><div class="rich-notes break-words text-sm text-slate-700">${renderStoryHtml(p.story)}</div>`;
+  document.getElementById('casObsah').innerHTML = html;
+}
+function otvorCasovuOs() {
+  if (!treeData.persons[currentSelectedPersonId]) return;
+  casOsobaId = currentSelectedPersonId;
+  casVykresli();
+  const m = document.getElementById('timelineModal'); m.classList.remove('hidden'); m.classList.add('flex');
+  document.getElementById('casObsah').scrollTop = 0;
+}
+function zavriCasovuOs() { const m = document.getElementById('timelineModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') zavriCasovuOs(); });
+// --- Markdown ---
+const casMdText = s => String(s || '').replace(/\s+/g, ' ').replace(/([\\`*_\[\]<>#|])/g, '\\$1').trim();
+function casHtmlNaMd(html) {
+  const koren = document.createElement('div'); koren.innerHTML = html;
+  const chod = n => {
+    if (n.nodeType === 3) return n.textContent.replace(/\u00a0/g, ' ').replace(/([\\`*_\[\]<>#|])/g, '\\$1');
+    const v = Array.from(n.childNodes).map(chod).join(''), tag = n.nodeName;
+    const obal = z => v.trim() ? v.replace(/^(\s*)([\s\S]*?)(\s*)$/, `$1${z}$2${z}$3`) : v;
+    if (tag === 'B' || tag === 'STRONG') return obal('**');
+    if (tag === 'I' || tag === 'EM') return obal('*');
+    if (tag === 'S' || tag === 'STRIKE') return obal('~~');
+    if (tag === 'BR') return '\n';
+    if (tag === 'LI') return `- ${v.trim()}\n`;
+    if (tag === 'P' || tag === 'DIV' || tag === 'UL' || tag === 'OL') return `\n${v}\n`;
+    return v;
+  };
+  return chod(koren).replace(/\n{3,}/g, '\n\n').trim();
+}
+function casMarkdown(p, volby) {
+  const { datovane, bezDatumu } = casUdalosti(p, volby);
+  const riadok = u => `- ${u.obdobie || u.datumText ? `**${casMdText(u.obdobie || u.datumText)}** – ` : ''}${casMdText(u.nazov)}${u.detail ? `: ${casMdText(u.detail)}` : ''}${u.vek !== null ? ` (${casT('age')} ${u.vek})` : ''}`;
+  let md = `# ${casMdText(casMeno(p))}\n\n## ${casT('title')}\n\n${datovane.map(riadok).join('\n') || casT('empty')}\n`;
+  if (bezDatumu.length) md += `\n## ${casT('nodate')}\n\n${bezDatumu.map(riadok).join('\n')}\n`;
+  if (p.story && storyPlain(p.story)) md += `\n## ${casT('bio')}\n\n${casHtmlNaMd(renderStoryHtml(p.story))}\n`;
+  return md;
+}
+function casUlozMd() {
+  const p = treeData.persons[casOsobaId]; if (!p) return;
+  const nazov = casMeno(p).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'osoba';
+  const url = URL.createObjectURL(new Blob([casMarkdown(p, casVolby())], { type: 'text/markdown;charset=utf-8' }));
+  const a = document.createElement('a'); a.href = url; a.download = `casova-os-${nazov}.md`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function createPersonObj(id, title, firstName, lastName, gender, bDate, bPlace, bCountry, dDate, dPlace) {
@@ -3281,6 +3437,7 @@ function openPersonEditor(personId) {
   renderAttachedFilesList();
   
   switchEditTab('media'); modal.classList.remove('hidden');
+  obnovPonukyVztahov();
 }
 
 function closePersonEditor() { document.getElementById('personEditModal').classList.add('hidden'); }
@@ -3382,33 +3539,85 @@ function personRokNarodenia(p) {
   const m = String((p && p.birthDate) || '').match(/\d{4}/);
   return m ? Number(m[0]) : null;
 }
-// Vekovo-pohlavná podmienka pre výberové zoznamy v editore osoby:
-//  - otec: muž starší najviac o 50 rokov; matka: žena staršia najviac o 50 rokov
-//  - partner: opačné pohlavie; pri mužovi žena staršia max 50 / mladšia max 20 rokov, pri žene naopak
-//  - dieťa: mladšie ako editovaná osoba
-// Pohlavie sa filtruje vždy; vek iba ak je známy rok narodenia editovanej osoby.
-function pickerVekovaPasuje(kand, vztah, ja) {
-  if (!kand) return false;
-  if (vztah === 'father' && kand.gender !== 'M') return false;
-  if (vztah === 'mother' && kand.gender !== 'F') return false;
-  if (vztah === 'spouse') {
-    const jaZena = !!(ja && ja.gender === 'F');
-    if (jaZena && kand.gender !== 'M') return false;
-    if (!jaZena && kand.gender !== 'F') return false;
-  }
-  const rok = ja ? personRokNarodenia(ja) : null;
-  if (!rok) return true;                         // neznámy rok editovanej osoby → všetci (pohlavie ostáva)
-  const rokKand = personRokNarodenia(kand);
-  if (!rokKand) return true;                     // kandidát bez roka ostáva v ponuke
-  const diff = rokKand - rok;                    // + = kandidát mladší ako editovaná osoba
-  if (vztah === 'father' || vztah === 'mother') return diff <= -12 && diff >= -50; // rodič aspoň o 12 a najviac o 50 rokov starší
-  if (vztah === 'child') return diff > 0;        // dieťa mladšie
-  if (vztah === 'spouse') {
-    if (ja && ja.gender === 'F') return diff >= -20 && diff <= 50;  // muž: starší najviac 20, mladší najviac 50
-    return diff >= -50 && diff <= 20;                               // žena: staršia najviac 50, mladšia najviac 20
-  }
-  return true;
+// JEDNOTNÉ PRAVIDLÁ VZŤAHOV – pre ponuky v editore, kontrolu pri uložení aj dialóg Prepojiť.
+//  - rodič: správne pohlavie, o 12 až 50 rokov starší, nezomrel pred narodením dieťaťa (otec max. rok pred)
+//  - partner: opačné pohlavie; muž starší najviac o 20, žena staršia najviac o 50 rokov
+//  - zakázaný partner: predok, potomok, súrodenec, strýko/teta, neter/synovec, bratranec/sesternica
+//  - nikto nesmie byť svojím predkom ani naraz rodičom/dieťaťom a partnerom
+// Neznámy rok narodenia alebo úmrtia príslušnú vekovú podmienku vypína.
+const NOVA_OSOBA = '__nova__';
+function rokZDatumu(d) { const m = String(d || '').match(/\d{4}/); return m ? Number(m[0]) : null; }
+function kontextZOsoby(p) {
+  return { self: p.id, gender: p.gender, birth: rokZDatumu(p.birthDate), death: rokZDatumu(p.deathDate),
+    parents: kinParents(p.id), children: kinChildren(p.id), spouses: getSpousesOf(p.id).map(x => x.person.id) };
 }
+function kontextZFormulara() {
+  const v = id => (document.getElementById(id) || {}).value || '';
+  const vybrane = sel => [...new Set(Array.from(document.querySelectorAll(sel)).map(e => e.value).filter(Boolean))];
+  return { self: v('editPersonId') || NOVA_OSOBA, gender: v('editGender'), birth: rokZDatumu(v('editBirthDate')), death: rokZDatumu(v('editDeathDate')),
+    parents: [v('editFatherSelect'), v('editMotherSelect')].filter(Boolean),
+    children: vybrane('.child-row .child-select'), spouses: vybrane('.spouse-row .spouse-select') };
+}
+// Vráti null, ak je väzba prípustná, inak { k: kľúč hlásenia, rel: popis príbuzenstva }.
+function dovodOdmietnutia(ctx, kand, vztah) {
+  if (!kand || kand.id === ctx.self) return { k: 'parentCycle' };
+  const rodicia = x => {
+    if (x === ctx.self) return ctx.parents;
+    const r = kinParents(x).filter(y => y !== ctx.self);
+    return ctx.children.includes(x) ? r.concat(ctx.self) : r;
+  };
+  const rok = rokZDatumu(kand.birthDate), umrtie = rokZDatumu(kand.deathDate);
+  if (vztah !== 'spouse') {
+    // vzdialenejší predok či potomok (napr. vnučka) ani súrodenec nemôže byť zároveň rodičom ani dieťaťom
+    const priamy = vztah === 'child' ? ctx.children.includes(kand.id) : ctx.parents.includes(kand.id);
+    const krv = !priamy && kinBloodRelation(ctx.self, kand.id, rodicia);
+    if (krv && ['predok/potomok', 'rodič/dieťa', 'súrodenci'].includes(krv.label)) return { k: 'parentCycle' };
+  }
+  if (vztah === 'father' || vztah === 'mother') {
+    if (kand.gender !== (vztah === 'father' ? 'M' : 'F')) return { k: 'gender' };
+    if (ctx.children.includes(kand.id) || kinAncestors(kand.id, 12, rodicia).has(ctx.self)) return { k: 'parentCycle' };
+    if (ctx.spouses.includes(kand.id)) return { k: 'closeKin', rel: 'partner' };
+    if (ctx.birth && rok && (ctx.birth - rok < 12 || ctx.birth - rok > 50)) return { k: 'parentAge' };
+    if (ctx.birth && umrtie && ctx.birth > umrtie + (vztah === 'father' ? 1 : 0)) return { k: 'death' };
+  } else if (vztah === 'child') {
+    if (ctx.parents.includes(kand.id) || kinAncestors(ctx.self, 12, rodicia).has(kand.id)) return { k: 'parentCycle' };
+    if (ctx.spouses.includes(kand.id)) return { k: 'closeKin', rel: 'partner' };
+    if (ctx.birth && rok && (rok - ctx.birth < 12 || rok - ctx.birth > 50)) return { k: 'childAge' };
+    if (rok && ctx.death && rok > ctx.death + (ctx.gender === 'M' ? 1 : 0)) return { k: 'death' };
+  } else {
+    if (kand.gender !== (ctx.gender === 'F' ? 'M' : 'F')) return { k: 'gender' };
+    const krv = kinBloodRelation(ctx.self, kand.id, rodicia);
+    if (krv && krv.blocked) return { k: 'closeKin', rel: krv.label };
+    if (ctx.birth && rok) {
+      const muzStarsiO = ctx.gender === 'F' ? ctx.birth - rok : rok - ctx.birth;   // rozdiel v prospech veku muža
+      if (muzStarsiO > 20 || muzStarsiO < -50) return { k: 'spouseAge' };
+    }
+  }
+  return null;
+}
+// Prekreslí ponuky podľa aktuálneho stavu formulára; už vybraná hodnota zostáva.
+function obnovPonukyVztahov() {
+  const ctx = kontextZFormulara();
+  const osoby = personPickerList(ctx.self === NOVA_OSOBA ? '' : ctx.self);
+  const napln = (sel, vztah) => {
+    if (!sel || !sel.options.length) return;
+    const hodnota = sel.value, prazdna = sel.options[0].outerHTML;
+    sel.innerHTML = prazdna + osoby.filter(p => p.id === hodnota || !dovodOdmietnutia(ctx, p, vztah))
+      .map(p => `<option value="${p.id}">${esc(personPickerLabel(p))}</option>`).join('');
+    sel.value = hodnota;
+  };
+  napln(document.getElementById('editFatherSelect'), 'father');
+  napln(document.getElementById('editMotherSelect'), 'mother');
+  document.querySelectorAll('.spouse-row .spouse-select').forEach(s => napln(s, 'spouse'));
+  document.querySelectorAll('.child-row .child-select').forEach(s => napln(s, 'child'));
+  document.querySelectorAll('#personForm input[data-target]').forEach(personPickerFilterInput);
+}
+document.addEventListener('change', e => {
+  if (e.target.matches && e.target.matches('#editGender, #editBirthDate, #editDeathDate, #editFatherSelect, #editMotherSelect, .spouse-select, .child-select')) obnovPonukyVztahov();
+});
+document.addEventListener('click', e => {
+  if (e.target.closest && e.target.closest('.spouse-row button, .child-row button')) setTimeout(obnovPonukyVztahov, 0);
+});
 // Filtrovanie výberov: zhoda na priezvisko/meno/rodné meno (bez diakritiky) alebo rok narodenia.
 function applyPersonPickerFilter(input, selects) {
   const q = String(input.value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -3442,8 +3651,8 @@ function populateParentSelects(currentId, person) {
   const otecId = parents.father ? parents.father.id : null, matkaId = parents.mother ? parents.mother.id : null;
   personPickerList(currentId).forEach(other => {
     const opt = `<option value="${other.id}">${esc(personPickerLabel(other))}</option>`;
-    if (other.gender === 'M' && (other.id === otecId || pickerVekovaPasuje(other, 'father', ja))) fatherSelect.innerHTML += opt;
-    else if (other.gender === 'F' && (other.id === matkaId || pickerVekovaPasuje(other, 'mother', ja))) motherSelect.innerHTML += opt;
+    if (other.gender === 'M') fatherSelect.innerHTML += opt;
+    else if (other.gender === 'F') motherSelect.innerHTML += opt;
   });
   if (parents.father) fatherSelect.value = parents.father.id; if (parents.mother) motherSelect.value = parents.mother.id;
   const pf = document.getElementById('parentPickerFilter'); if (pf) { pf.value = ''; applyPersonPickerFilter(pf, [fatherSelect, motherSelect]); }
@@ -3455,9 +3664,9 @@ function addSpouseFieldRow(selectedSpouseId = "", marrDate = "") {
   const row = document.createElement('div'); row.className = "spouse-row flex flex-col sm:flex-row items-center gap-3 p-3 rounded-2xl bg-white shadow-sm border border-slate-200";
   let optionsHtml = `<option value="">${t('tOptSelSpouse')}</option>`; const currId = document.getElementById('editPersonId').value;
   const jaSp = (currId && treeData.persons[currId]) || null;
-  personPickerList(currId).forEach(p => { if (p.id !== selectedSpouseId && !pickerVekovaPasuje(p, 'spouse', jaSp)) return; optionsHtml += `<option value="${p.id}" ${p.id === selectedSpouseId ? 'selected' : ''}>${esc(personPickerLabel(p))}</option>`; });
+  personPickerList(currId).forEach(p => { optionsHtml += `<option value="${p.id}" ${p.id === selectedSpouseId ? 'selected' : ''}>${esc(personPickerLabel(p))}</option>`; });
   row.innerHTML = `<div class="spouse-avatar-preview w-10 h-10 rounded-full bg-slate-200 overflow-hidden flex items-center justify-center flex-shrink-0 border border-slate-300"><i class="ph-bold ph-user text-slate-400"></i></div><div class="flex-1 w-full"><select class="spouse-select w-full p-2 rounded-xl border border-slate-300 bg-white" onchange="updateSpouseRowAvatar(this)">${optionsHtml}</select></div><div class="w-full sm:w-44"><input type="text" value="${esc(marrDate || '')}" placeholder="${t('tPhDateMarr')}" class="spouse-date w-full p-2 rounded-xl border border-slate-300 bg-white"></div><button type="button" onclick="this.closest('.spouse-row').remove()" class="p-2 text-rose-600 hover:bg-rose-50 rounded-xl"><i class="ph-bold ph-trash text-base"></i></button>`;
-  container.appendChild(row); updateSpouseRowAvatar(row.querySelector('.spouse-select'));
+  container.appendChild(row); obnovPonukyVztahov(); updateSpouseRowAvatar(row.querySelector('.spouse-select'));
 }
 function updateSpouseRowAvatar(selectEl) {
   const row = selectEl.closest('.spouse-row'); const preview = row.querySelector('.spouse-avatar-preview'); const partnerId = selectEl.value;
@@ -3472,8 +3681,8 @@ function addChildFieldRow(selectedChildId = "") {
   const container = document.getElementById('childrenContainer'); const row = document.createElement('div'); row.className = "child-row flex items-center gap-2 p-2 rounded-xl bg-white shadow-sm border border-slate-200";
   let optionsHtml = `<option value="">${t('tOptSelChild')}</option>`; const currId = document.getElementById('editPersonId').value;
   const jaCh = (currId && treeData.persons[currId]) || null;
-  personPickerList(currId).forEach(p => { if (p.id !== selectedChildId && !pickerVekovaPasuje(p, 'child', jaCh)) return; optionsHtml += `<option value="${p.id}" ${p.id === selectedChildId ? 'selected' : ''}>${esc(personPickerLabel(p))}</option>`; });
-  row.innerHTML = `<select class="child-select flex-1 p-2 rounded-xl border border-slate-300 bg-white">${optionsHtml}</select><button type="button" onclick="this.closest('.child-row').remove()" class="p-2 text-rose-600 hover:bg-rose-50 rounded-xl"><i class="ph-bold ph-trash text-base"></i></button>`; container.appendChild(row);
+  personPickerList(currId).forEach(p => { optionsHtml += `<option value="${p.id}" ${p.id === selectedChildId ? 'selected' : ''}>${esc(personPickerLabel(p))}</option>`; });
+  row.innerHTML = `<select class="child-select flex-1 p-2 rounded-xl border border-slate-300 bg-white">${optionsHtml}</select><button type="button" onclick="this.closest('.child-row').remove()" class="p-2 text-rose-600 hover:bg-rose-50 rounded-xl"><i class="ph-bold ph-trash text-base"></i></button>`; container.appendChild(row); obnovPonukyVztahov();
 }
 
 function captionPlaceholder() {
@@ -3692,18 +3901,18 @@ function keepItemIds(oldList, newList, fields) {
 }
 // ===== Kontrola príbuzenských vzťahov pred uložením (V10) =====
 const KINSHIP_I18N = {
- sk:{parentAge:'Vybraný rodič musí byť podľa známeho roku narodenia aspoň o 12 rokov a najviac o 50 rokov starší. Záznam nebol uložený.', parentCycle:'Takéto nastavenie rodiča by vytvorilo nemožný kruhový rodokmeň. Záznam nebol uložený.', closeKin:'UPOZORNENIE: Vybraná osoba je s touto osobou blízko pokrvne príbuzná ({REL}). Takýto partnerský vzťah sa nepovolí. Záznam nebol uložený.', affinal:'UPOZORNENIE: Vybraná osoba má známy príbuzenský vzťah sobášom ({REL}), napríklad cez manželstvo potomka. Chcete napriek upozorneniu pokračovať?', childAge:'Vybrané dieťa nie je podľa známeho roku narodenia mladšie ako rodič. Záznam nebol uložený.'},
- cs:{parentAge:'Vybraný rodič musí být podle známého roku narození alespoň o 12 let a nejvýše o 50 let starší. Záznam nebyl uložen.', parentCycle:'Takové nastavení rodiče by vytvořilo nemožný kruhový rodokmen. Záznam nebyl uložen.', closeKin:'UPOZORNĚNÍ: Vybraná osoba je s touto osobou blízce pokrevně příbuzná ({REL}). Takový partnerský vztah není povolen. Záznam nebyl uložen.', affinal:'UPOZORNĚNÍ: Vybraná osoba má známý příbuzenský vztah sňatkem ({REL}), například přes manželství potomka. Chcete přesto pokračovat?', childAge:'Vybrané dítě není podle známého roku narození mladší než rodič. Záznam nebyl uložen.'},
- en:{parentAge:'Based on the known birth years, a selected parent must be at least 12 and no more than 50 years older. The record was not saved.', parentCycle:'This parent selection would create an impossible circular family tree. The record was not saved.', closeKin:'WARNING: This person is closely blood-related to the person being edited ({REL}). This partner relationship is blocked. The record was not saved.', affinal:'WARNING: This person has a known relationship by marriage ({REL}), for example through a descendant’s marriage. Continue despite this warning?', childAge:'Based on the known birth years, the selected child is not younger than the parent. The record was not saved.'},
- de:{parentAge:'Ein ausgewählter Elternteil muss laut bekanntem Geburtsjahr mindestens 12 und höchstens 50 Jahre älter sein. Der Eintrag wurde nicht gespeichert.', parentCycle:'Diese Elternauswahl würde einen unmöglichen Familienkreis erzeugen. Der Eintrag wurde nicht gespeichert.', closeKin:'WARNUNG: Diese Person ist mit der bearbeiteten Person nahe blutsverwandt ({REL}). Diese Partnerverbindung ist gesperrt. Der Eintrag wurde nicht gespeichert.', affinal:'WARNUNG: Zwischen diesen Personen besteht eine bekannte Schwägerschaft ({REL}), zum Beispiel durch die Ehe eines Nachkommen. Möchten Sie trotz dieser Warnung fortfahren?', childAge:'Laut den bekannten Geburtsjahren ist das ausgewählte Kind nicht jünger als der Elternteil. Der Eintrag wurde nicht gespeichert.'}
+ sk:{parentAge:'Vybraný rodič musí byť podľa známeho roku narodenia aspoň o 12 rokov a najviac o 50 rokov starší. Záznam nebol uložený.', parentCycle:'Takéto nastavenie rodiča by vytvorilo nemožný kruhový rodokmeň. Záznam nebol uložený.', closeKin:'UPOZORNENIE: Vybraná osoba je s touto osobou blízko pokrvne príbuzná ({REL}). Takýto partnerský vzťah sa nepovolí. Záznam nebol uložený.', affinal:'UPOZORNENIE: Vybraná osoba má známy príbuzenský vzťah sobášom ({REL}), napríklad cez manželstvo potomka. Chcete napriek upozorneniu pokračovať?', childAge:'Dieťa musí byť od rodiča mladšie o 12 až 50 rokov. Záznam nebol uložený.', death:'Rodič zomrel pred narodením dieťaťa. Záznam nebol uložený.', gender:'Pohlavie vybranej osoby nezodpovedá tejto väzbe. Záznam nebol uložený.', spouseAge:'Vekový rozdiel partnerov je mimo povoleného rozsahu (muž starší najviac o 20, žena najviac o 50 rokov). Záznam nebol uložený.'},
+ cs:{parentAge:'Vybraný rodič musí být podle známého roku narození alespoň o 12 let a nejvýše o 50 let starší. Záznam nebyl uložen.', parentCycle:'Takové nastavení rodiče by vytvořilo nemožný kruhový rodokmen. Záznam nebyl uložen.', closeKin:'UPOZORNĚNÍ: Vybraná osoba je s touto osobou blízce pokrevně příbuzná ({REL}). Takový partnerský vztah není povolen. Záznam nebyl uložen.', affinal:'UPOZORNĚNÍ: Vybraná osoba má známý příbuzenský vztah sňatkem ({REL}), například přes manželství potomka. Chcete přesto pokračovat?', childAge:'Dítě musí být od rodiče mladší o 12 až 50 let. Záznam nebyl uložen.', death:'Rodič zemřel před narozením dítěte. Záznam nebyl uložen.', gender:'Pohlaví vybrané osoby neodpovídá této vazbě. Záznam nebyl uložen.', spouseAge:'Věkový rozdíl partnerů je mimo povolený rozsah (muž starší nejvýše o 20, žena nejvýše o 50 let). Záznam nebyl uložen.'},
+ en:{parentAge:'Based on the known birth years, a selected parent must be at least 12 and no more than 50 years older. The record was not saved.', parentCycle:'This parent selection would create an impossible circular family tree. The record was not saved.', closeKin:'WARNING: This person is closely blood-related to the person being edited ({REL}). This partner relationship is blocked. The record was not saved.', affinal:'WARNING: This person has a known relationship by marriage ({REL}), for example through a descendant’s marriage. Continue despite this warning?', childAge:'A child must be 12 to 50 years younger than the parent. The record was not saved.', death:'The parent died before the child was born. The record was not saved.', gender:'The selected person’s gender does not fit this link. The record was not saved.', spouseAge:'The partners’ age difference is outside the allowed range (man up to 20 years older, woman up to 50). The record was not saved.'},
+ de:{parentAge:'Ein ausgewählter Elternteil muss laut bekanntem Geburtsjahr mindestens 12 und höchstens 50 Jahre älter sein. Der Eintrag wurde nicht gespeichert.', parentCycle:'Diese Elternauswahl würde einen unmöglichen Familienkreis erzeugen. Der Eintrag wurde nicht gespeichert.', closeKin:'WARNUNG: Diese Person ist mit der bearbeiteten Person nahe blutsverwandt ({REL}). Diese Partnerverbindung ist gesperrt. Der Eintrag wurde nicht gespeichert.', affinal:'WARNUNG: Zwischen diesen Personen besteht eine bekannte Schwägerschaft ({REL}), zum Beispiel durch die Ehe eines Nachkommen. Möchten Sie trotz dieser Warnung fortfahren?', childAge:'Ein Kind muss 12 bis 50 Jahre jünger als der Elternteil sein. Der Eintrag wurde nicht gespeichert.', death:'Der Elternteil ist vor der Geburt des Kindes gestorben. Der Eintrag wurde nicht gespeichert.', gender:'Das Geschlecht der gewählten Person passt nicht zu dieser Verbindung. Der Eintrag wurde nicht gespeichert.', spouseAge:'Der Altersunterschied der Partner liegt außerhalb des erlaubten Bereichs (Mann höchstens 20, Frau höchstens 50 Jahre älter). Der Eintrag wurde nicht gespeichert.'}
 };
 function kinMsg(k, rel='') { return ((KINSHIP_I18N[currentLang]||KINSHIP_I18N.sk)[k]||KINSHIP_I18N.sk[k]).replace('{REL}',rel); }
 function kinParents(id) { const f=treeData.families[(treeData.persons[id]||{}).famc]; return f ? [f.husbandId,f.wifeId].filter(x=>x&&treeData.persons[x]) : []; }
 function kinChildren(id) { const p=treeData.persons[id]; const out=[]; (p&&p.fams||[]).forEach(fid=>{const f=treeData.families[fid]; (f&&f.children||[]).forEach(cid=>{if(treeData.persons[cid]&&!out.includes(cid))out.push(cid);});}); return out; }
-function kinAncestors(id, maxDepth=12) { const dist=new Map([[id,0]]), q=[id]; while(q.length){const x=q.shift(),d=dist.get(x); if(d>=maxDepth)continue; kinParents(x).forEach(a=>{if(!dist.has(a)){dist.set(a,d+1);q.push(a);}});} dist.delete(id); return dist; }
+function kinAncestors(id, maxDepth=12, rodicia=kinParents) { const dist=new Map([[id,0]]), q=[id]; while(q.length){const x=q.shift(),d=dist.get(x); if(d>=maxDepth)continue; rodicia(x).forEach(a=>{if(!dist.has(a)){dist.set(a,d+1);q.push(a);}});} dist.delete(id); return dist; }
 function kinDescendants(id, maxDepth=12) { const dist=new Map([[id,0]]), q=[id]; while(q.length){const x=q.shift(),d=dist.get(x); if(d>=maxDepth)continue; kinChildren(x).forEach(a=>{if(!dist.has(a)){dist.set(a,d+1);q.push(a);}});} dist.delete(id); return dist; }
-function kinBloodRelation(a,b) {
- const aa=kinAncestors(a), ab=kinAncestors(b);
+function kinBloodRelation(a,b,rodicia=kinParents) {
+ const aa=kinAncestors(a,12,rodicia), ab=kinAncestors(b,12,rodicia);
  if(aa.has(b)) return {blocked:true,label:aa.get(b)===1?'rodič/dieťa':'predok/potomok'};
  if(ab.has(a)) return {blocked:true,label:ab.get(a)===1?'rodič/dieťa':'predok/potomok'};
  let best=null; for(const [id,da] of aa){if(ab.has(id)){const db=ab.get(id), score=da+db; if(!best||score<best.score)best={da,db,score};}}
@@ -3717,34 +3926,26 @@ function kinAffinalRelation(a,b) {
  const ancestorsB=kinAncestors(b); for(const id of ancestorsB.keys()) if(getSpousesOf(id).some(x=>x.person.id===a)) return 'manžel/manželka predka';
  return null;
 }
-function validatePersonRelationships(personId, formPerson) {
- const fatherId=document.getElementById('editFatherSelect').value||'', motherId=document.getElementById('editMotherSelect').value||'';
- const year=personRokNarodenia(formPerson);
- const oldParents=personId?getParentsOf(personId):{father:null,mother:null};
- const oldParentIds=new Set([oldParents.father&&oldParents.father.id,oldParents.mother&&oldParents.mother.id].filter(Boolean));
- for(const [pid,gender] of [[fatherId,'M'],[motherId,'F']]) if(pid){
-  const parent=treeData.persons[pid]; if(!parent)continue;
-  if(parent.gender!==gender)return false;
-  if(personId && !oldParentIds.has(pid) && (pid===personId || kinAncestors(pid).has(personId))) { alert(kinMsg('parentCycle')); return false; }
-  const py=personRokNarodenia(parent); if(!oldParentIds.has(pid)&&year&&py){const d=year-py;if(d<12||d>50){alert(kinMsg('parentAge'));return false;}}
- }
- const oldSpouseIds=new Set(personId?getSpousesOf(personId).map(x=>x.person.id):[]);
- const spouseIds=[]; document.querySelectorAll('.spouse-row .spouse-select').forEach(el=>{if(el.value&&!spouseIds.includes(el.value))spouseIds.push(el.value);});
- for(const sid of spouseIds){
-  if(oldSpouseIds.has(sid))continue; // existujúce historické väzby neblokujú úpravu iných údajov
-  const blood=personId&&kinBloodRelation(personId,sid); if(blood&&blood.blocked){alert(kinMsg('closeKin',blood.label));return false;}
-  const aff=personId&&kinAffinalRelation(personId,sid); if(aff&&!confirm(kinMsg('affinal',aff)))return false;
- }
- const oldChildIds=new Set(personId?getChildrenOf(personId).map(x=>x.id):[]);
- const childIds=[]; document.querySelectorAll('.child-row .child-select').forEach(el=>{if(el.value&&!childIds.includes(el.value))childIds.push(el.value);});
- for(const cid of childIds){const child=treeData.persons[cid],cy=personRokNarodenia(child); if(!oldChildIds.has(cid)&&year&&cy&&cy<=year){alert(kinMsg('childAge'));return false;} if(personId&&!oldChildIds.has(cid)&&(cid===personId||kinAncestors(personId).has(cid))){alert(kinMsg('parentCycle'));return false;}}
- return true;
+function validatePersonRelationships(personId) {
+  const ctx = kontextZFormulara();
+  const stare = personId ? kontextZOsoby(treeData.persons[personId]) : { parents: [], spouses: [], children: [] };
+  const vazby = [
+    ['editFatherSelect', 'father', stare.parents], ['editMotherSelect', 'mother', stare.parents]
+  ].map(([id, vztah, povodne]) => [(document.getElementById(id) || {}).value, vztah, povodne])
+    .concat(ctx.spouses.map(id => [id, 'spouse', stare.spouses]), ctx.children.map(id => [id, 'child', stare.children]));
+  for (const [id, vztah, povodne] of vazby) {
+    if (!id || povodne.includes(id) || !treeData.persons[id]) continue;   // skôr uložené väzby neblokujú úpravu iných údajov
+    const d = dovodOdmietnutia(ctx, treeData.persons[id], vztah);
+    if (d) { alert(`${personPickerLabel(treeData.persons[id])}\n\n${kinMsg(d.k, d.rel)}`); return false; }
+    const aff = vztah === 'spouse' && personId && kinAffinalRelation(personId, id);
+    if (aff && !confirm(kinMsg('affinal', aff))) return false;
+  }
+  return true;
 }
 
 function savePersonForm(e) {
   e.preventDefault(); const personId = document.getElementById('editPersonId').value; const isNew = !personId;
-  const formPerson = { gender: document.getElementById('editGender').value, birthDate: document.getElementById('editBirthDate').value.trim() };
-  if (!validatePersonRelationships(personId, formPerson)) return;
+  if (!validatePersonRelationships(personId)) return;
   pushUndoSnapshot(); const id = isNew ? generateId("I") : personId; const p = isNew ? createPersonObj(id) : treeData.persons[id];
 
   p.title = document.getElementById('editTitle').value.trim(); p.firstName = document.getElementById('editFirstName').value.trim(); p.middleName = document.getElementById('editMiddleName').value.trim(); p.lastName = document.getElementById('editLastName').value.trim(); p.birthName = document.getElementById('editBirthName').value.trim(); p.gender = document.getElementById('editGender').value; p.birthDate = document.getElementById('editBirthDate').value.trim(); p.birthPlace = document.getElementById('editBirthPlace').value.trim(); p.birthCountry = document.getElementById('editBirthCountry').value.trim(); p.deathDate = document.getElementById('editDeathDate').value.trim(); p.deathPlace = document.getElementById('editDeathPlace').value.trim();
@@ -3850,15 +4051,26 @@ function openLinkDialog(personId) {
   if (!guardWrite()) return;
   const c = treeData.persons[personId]; if (!c || !c.candidate) return;
   document.getElementById('linkCandName').innerText = `${c.title ? c.title + ' ' : ''}${c.firstName} ${c.lastName}`.trim();
-  const sel = document.getElementById('linkTargetSelect');
-  const k = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  Object.values(treeData.persons)
-    .filter(p => !p.candidate && p.id !== c.id)
-    .sort((a, b) => k(`${a.lastName} ${a.firstName}`).localeCompare(k(`${b.lastName} ${b.firstName}`)))
-    .forEach(p => { sel.innerHTML += `<option value="${p.id}">${esc(personPickerLabel(p))}</option>`; });
   document.getElementById('linkRelationSelect').value = 'spouse';
+  currentSelectedPersonId = personId;
+  naplnCielePrepojenia();
   const m = document.getElementById('linkCandidateModal');
   m.classList.remove('hidden'); m.classList.add('flex');
+}
+// Ciele prepojenia podľa zvoleného vzťahu a jednotných pravidiel.
+function naplnCielePrepojenia() {
+  const c = treeData.persons[currentSelectedPersonId]; if (!c) return;
+  const rel = document.getElementById('linkRelationSelect').value, sel = document.getElementById('linkTargetSelect');
+  const k = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const vhodny = T => {
+    const vztah = rel === 'parent' ? (c.gender === 'F' ? 'mother' : 'father') : rel;
+    if (rel === 'parent') { const f = T.famc && treeData.families[T.famc]; if (f && f[c.gender === 'F' ? 'wifeId' : 'husbandId']) return false; }
+    return !dovodOdmietnutia(kontextZOsoby(T), c, vztah);
+  };
+  sel.innerHTML = Object.values(treeData.persons)
+    .filter(p => !p.candidate && p.id !== c.id && vhodny(p))
+    .sort((a, b) => k(`${a.lastName} ${a.firstName}`).localeCompare(k(`${b.lastName} ${b.firstName}`)))
+    .map(p => `<option value="${p.id}">${esc(personPickerLabel(p))}</option>`).join('') || '<option value="">—</option>';
 }
 function closeLinkDialog() {
   const m = document.getElementById('linkCandidateModal');
@@ -5599,7 +5811,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '25_12_2026_V25';
+const APP_VERSION = '25_12_2026_V28';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
@@ -5775,12 +5987,17 @@ function fanBuildNodes(root, dolu) {
   return nodes;
 }
 
+function fanDrobnyRiadok(p, fs) {
+  const rok = String(p.birthDate || '').match(/\d{4}/);
+  return [{ t: fanFit(fanName(p) + (rok ? ' *' + rok[0] : ''), FAN.ringW - 10, fs, true), fs, bold: true, fill: '#3b2a17' }];
+}
+
 function fanLayoutText(n) {
   const mid = (n.a0 + n.a1) / 2, midDeg = mid * 180 / Math.PI;
   const R = (n.inner + n.outer) / 2;
   const span = n.a1 - n.a0;
   const nameFs = [0, 15, 14, 13, 12, 11, 11, 11, 11][n.gen] || 11;
-  const lines = fanBuildLines(n.person, {
+  const lines = n.gen >= 9 ? fanDrobnyRiadok(n.person, n.gen === 9 ? 6 : 3.4) : fanBuildLines(n.person, {
     // Text is aligned radially (from the centre towards the circumference),
     // so the available width is the thickness of the generation ring.
     maxW: FAN.ringW - 16,
@@ -5951,7 +6168,7 @@ function fanChartGoBack() {
 }
 
 function fanSetGens(v) {
-  FAN.gens = Math.min(8, Math.max(2, parseInt(v, 10) || 5));
+  FAN.gens = Math.min(10, Math.max(2, parseInt(v, 10) || 5));
   fanRender(true);
 }
 
@@ -5967,7 +6184,9 @@ async function saveFanChartPdf() {
     const clone = svgEl.cloneNode(true);
     clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     clone.setAttribute('viewBox', `${vbX} ${vbY} ${vbW} ${vbH}`);
-    const k = Math.min(1.5, 4096 / vbW);
+    // pri 9–10 generáciách väčší raster aj papier (A2); plocha plátna najviac 16 Mpx kvôli mobilom
+    const velky = FAN.gens >= 9;
+    const k = velky ? Math.min(3, 8192 / vbW, Math.sqrt(16e6 / (vbW * vbH))) : Math.min(1.5, 4096 / vbW);
     clone.setAttribute('width', Math.round(vbW * k)); clone.setAttribute('height', Math.round(vbH * k));
     clone.removeAttribute('class'); clone.removeAttribute('style');
     const zg = clone.querySelector('#fanZoom'); if (zg) zg.removeAttribute('transform');
@@ -5989,7 +6208,7 @@ async function saveFanChartPdf() {
     URL.revokeObjectURL(url);
 
     const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: FAN.gens >= 9 ? 'a2' : 'a4' });
     const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight(), m = 8;
     let w = pw - 2 * m, h = w * cv.height / cv.width;
     if (h > ph - 2 * m) { h = ph - 2 * m; w = h * cv.width / cv.height; }
@@ -6063,7 +6282,7 @@ applyTheme();
       <div class="flex items-center justify-between gap-2">
         <label for="fanGensSelect" class="text-xs font-semibold text-[#4a3420]" data-i18n="fanGensLbl">Počet generácií</label>
         <select id="fanGensSelect" onchange="fanSetGens(this.value)" class="px-2 py-1.5 text-xs rounded-lg border border-[#b89462] bg-[#fbf3de] text-[#4a3420]">
-          <option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
+          <option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option>
         </select>
       </div>
       <div class="border-t border-[#c9a96e] pt-2 space-y-0.5">
