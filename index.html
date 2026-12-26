@@ -5811,7 +5811,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '25_12_2026_V29';
+const APP_VERSION = '25_12_2026_V30';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
@@ -5830,7 +5830,7 @@ window.addEventListener('load', () => {
 // ===================== VEJÁROVÝ GRAF (D3.js) =====================
 // Koreň v strede, predkovia sa rozvetvujú vejárovito nahor (otec vľavo, matka vpravo).
 // Kliknutie na osobu = nový koreň. Zoom a posun pomocou d3.zoom (koliesko, ťahanie, pinch).
-const FAN = { r0: 72, ringW: 130, gens: 5, history: [], rootId: null, ready: false, extent: 0, extentB: 0, zoom: null, measureCtx: undefined };
+const FAN = { r0: 72, ringW: 130, gens: 10, history: [], rootId: null, ready: false, extent: 0, extentB: 0, zoom: null, measureCtx: undefined };
 // Farby rodových vetiev podľa starých rodičov (modrá = otcov otec, zelená = otcova matka, oranžová = matkin otec, červená = matkina matka).
 // Odtieň sa systematicky mení podľa generácie: bližšie k stredu sýtejší, smerom von svetlejší a jemnejší.
 const FAN_VETVY = [{ h: 214 }, { h: 138 }, { h: 28 }, { h: 350 }];
@@ -5988,7 +5988,7 @@ function fanBuildNodes(root, dolu) {
   // Spodná polovica je zrkadlom hornej (uhol a -> π - a): otec partnera vľavo, matka vpravo, generácie smerom nadol.
   const mapA = (s, e) => dolu ? [Math.PI - e, Math.PI - s] : [s, e];
   function addParents(child, gen, a0, a1, path, strana, vetva) {
-    if (gen >= FAN.gens) return;
+    if (gen >= FAN.gens - 1) return;
     const par = fanParents(child.id);
     const mid = (a0 + a1) / 2;
     [[par.father, a0, mid, 0], [par.mother, mid, a1, 1]].forEach(([p, s, e, k]) => {
@@ -6016,7 +6016,7 @@ function fanLayoutText(n) {
   const R = (n.inner + n.outer) / 2;
   const span = n.a1 - n.a0;
   const nameFs = [0, 15, 14, 13, 12, 11, 11, 11, 11][n.gen] || 11;
-  const lines = n.gen >= 9 ? fanDrobnyRiadok(n.person, n.gen === 9 ? 6 : 3.4) : fanBuildLines(n.person, {
+  const lines = n.gen >= 8 ? fanDrobnyRiadok(n.person, n.gen === 8 ? 9 : 6) : fanBuildLines(n.person, {
     // Text is aligned radially (from the centre towards the circumference),
     // so the available width is the thickness of the generation ring.
     maxW: FAN.ringW - 16,
@@ -6189,7 +6189,7 @@ function fanChartGoBack() {
 }
 
 function fanSetGens(v) {
-  FAN.gens = Math.min(10, Math.max(2, parseInt(v, 10) || 5));
+  FAN.gens = Math.min(10, Math.max(2, parseInt(v, 10) || 10));
   fanRender(true);
 }
 
@@ -6206,7 +6206,7 @@ async function saveFanChartPdf() {
     clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     clone.setAttribute('viewBox', `${vbX} ${vbY} ${vbW} ${vbH}`);
     // pri 9–10 generáciách väčší raster aj papier (A2); plocha plátna najviac 16 Mpx kvôli mobilom
-    const velky = FAN.gens >= 9;
+    const velky = Math.max(FAN.extent, FAN.extentB || 0) >= FAN.r0 + 8 * FAN.ringW;   // aspoň 9 nakreslených generácií
     const k = velky ? Math.min(3, 8192 / vbW, Math.sqrt(16e6 / (vbW * vbH))) : Math.min(1.5, 4096 / vbW);
     clone.setAttribute('width', Math.round(vbW * k)); clone.setAttribute('height', Math.round(vbH * k));
     clone.removeAttribute('class'); clone.removeAttribute('style');
@@ -6229,7 +6229,7 @@ async function saveFanChartPdf() {
     URL.revokeObjectURL(url);
 
     const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: FAN.gens >= 9 ? 'a2' : 'a4' });
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: velky ? 'a2' : 'a4' });
     const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight(), m = 8;
     let w = pw - 2 * m, h = w * cv.height / cv.width;
     if (h > ph - 2 * m) { h = ph - 2 * m; w = h * cv.width / cv.height; }
