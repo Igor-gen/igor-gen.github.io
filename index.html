@@ -2369,53 +2369,69 @@ function hrebenOtvorZonu(ustrednaId, spatId, odId, okamzite) {
 // oranžové šípky v diagramoch. Každý rod je v zozname len raz, abecedne.
 function rodNazov(p) { return String((p && (p.lastName || p.birthName)) || '').trim(); }
 
-// Všetky možné ciele „rod …“ v celom rodokmeni: Map priezviskoRodu → kluc zóny (ustredna|spat).
-function rodCieleMapa() {
-  const ciele = new Map();
-  Object.values(treeData.families || {}).forEach(fam => {
-    const par = [fam.husbandId, fam.wifeId].filter(id => id && treeData.persons[id]);
-    par.forEach(sid => {
-      const sp = treeData.persons[sid];
-      if (!osViditelna(sp)) return;
-      const pr = hrebenRodicia(sp); if (!pr) return;            // odskok existuje len pre partnera s rodičmi
-      const rodic = pr.otec || pr.matka; if (!rodic) return;
-      const nazov = rodNazov(rodic); if (!nazov) return;
-      if (ciele.has(nazov)) return;                             // rod už v zozname – neopakuj
-      const druhy = par.find(x => x !== sid);
-      ciele.set(nazov, sid + '|' + (druhy || ''));
-    });
-  });
-  return ciele;
+// ===== ROD = DIAGRAM: najstarší predok v línii (otec, ak chýba matka) a všetci jeho potomkovia s partnermi =====
+function rodVrch(p) {
+  const videne = new Set();
+  let c = p;
+  while (c && !videne.has(c.id)) {
+    videne.add(c.id);
+    const r = hrebenOsovyRodic(c);
+    if (!r || videne.has(r.rodic.id)) break;
+    c = r.rodic;
+  }
+  return c;
 }
+// Všetky rody, ktoré majú svoj diagram: Map idVrchu → { vrch, vstup } (vstup = dieťa vrcholového predka)
+function rodZoznam() {
+  hrebenPriprav();
+  const rody = new Map();
+  Object.values(treeData.persons || {}).forEach(p => {
+    if (p.candidate || !osViditelna(p) || !hrebenRodicia(p)) return;
+    const vrch = rodVrch(p);
+    if (vrch.candidate) return;
+    if (!rody.has(vrch.id)) rody.set(vrch.id, { vrch, vstup: null });
+    const r = hrebenOsovyRodic(p);
+    if (r && r.rodic.id === vrch.id && !rody.get(vrch.id).vstup) rody.get(vrch.id).vstup = p;
+  });
+  return rody;
+}
+// Pokrvní členovia rodu (vrchol a potomkovia vo všetkých vetvách)
+function rodClenovia(vrchId) {
+  const deti = new Map();
+  Object.values(treeData.families || {}).forEach(f => [f.husbandId, f.wifeId].forEach(id => {
+    if (id) deti.set(id, (deti.get(id) || []).concat(f.children || []));
+  }));
+  const set = new Set([vrchId]), rad = [vrchId];
+  while (rad.length) (deti.get(rad.pop()) || []).forEach(c => { if (treeData.persons[c] && !set.has(c)) { set.add(c); rad.push(c); } });
+  return set;
+}
+function rodPopis(vrch) {
+  const od = { sk: 'od', cs: 'od', en: 'from', de: 'ab' }[currentLang] || 'od';
+  const rok = String(vrch.birthDate || '').match(/\d{4}/);
+  return `${rodNazov(vrch) || '?'} (${od}: ${[vrch.firstName, vrch.lastName || vrch.birthName].filter(Boolean).join(' ') || '?'}${rok ? ', * ' + rok[0] : ''})`;
+}
+const rodZorad = (a, b) => rodNazov(a).localeCompare(rodNazov(b), 'sk', { sensitivity: 'base' }) || pdfBookRokHodnota(a) - pdfBookRokHodnota(b);
 
 function updateRodDiagramSelect() {
   const sel = document.getElementById('rodDiagramSelect'); if (!sel) return;
-  const opts = [];
-  const hlavna = HREBEN.zony && HREBEN.zony[0];
-  if (hlavna) {
-    const koren = treeData.persons[hrebenDomovKoren()];
-    opts.push({ value: '__main__', label: t('rodMainOpt') + (rodNazov(koren) ? ' – ' + rodNazov(koren) : '') });
-  }
-  const ciele = rodCieleMapa();
-  Array.from(ciele.keys()).sort((a, b) => a.localeCompare(b, 'sk', { sensitivity: 'base' }))
-    .forEach(nazov => opts.push({ value: ciele.get(nazov), label: t('rodFamily').replace('{N}', nazov) }));
+  const rody = rodZoznam(), opts = [];
+  const koren = treeData.persons[hrebenDomovKoren()];
+  const hlavny = koren ? rodVrch(koren) : null;
+  if (HREBEN.zony && HREBEN.zony[0]) opts.push({ value: '__main__', label: t('rodMainOpt') + (hlavny ? ' – ' + rodPopis(hlavny) : '') });
+  [...rody.values()].filter(r => !hlavny || r.vrch.id !== hlavny.id).sort((a, b) => rodZorad(a.vrch, b.vrch))
+    .forEach(r => opts.push({ value: 'top:' + r.vrch.id, label: t('rodFamily').replace('{N}', rodPopis(r.vrch)) }));
   const povodna = sel.value;
   sel.innerHTML = '<option value="">' + esc(t('rodSelectPh')) + '</option>' +
     opts.map(o => `<option value="${esc(o.value)}" ${o.value === povodna ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
 }
 function rodDiagramGo(val) {
   if (!val) return;
-  if (val === '__main__') {
-    hrebenNavratNaHlavny();
-    return;
-  }
-  let z = HREBEN.zony.find(q => q.kluc === val);
+  if (val === '__main__') { hrebenNavratNaHlavny(); return; }
+  const id = val.slice(4), r = rodZoznam().get(id);
+  if (!r || !r.vstup) return;
+  const z = HREBEN.zony.find(q => !q.spat && treeData.persons[q.ustredna] && rodVrch(treeData.persons[q.ustredna]).id === id);
   if (z) { HREBEN.aktualna = z; HREBEN.cesta = hrebenCestaAktualnej(); hrebenPrejdiNa(z, false); }
-  else {
-    const i = val.indexOf('|');
-    const u = val.slice(0, i), s = val.slice(i + 1) || null;
-    hrebenOtvorZonu(u, s, HREBEN.aktualna ? HREBEN.aktualna.id : null, false);
-  }
+  else hrebenOtvorZonu(r.vstup.id, null, HREBEN.aktualna ? HREBEN.aktualna.id : null, false);
   try { updateRodDiagramSelect(); } catch (e) {}
 }
 
@@ -5855,7 +5871,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '25_12_2026_V31';
+const APP_VERSION = '25_12_2026_V32';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
@@ -5874,7 +5890,7 @@ window.addEventListener('load', () => {
 // ===================== VEJÁROVÝ GRAF (D3.js) =====================
 // Koreň v strede, predkovia sa rozvetvujú vejárovito nahor (otec vľavo, matka vpravo).
 // Kliknutie na osobu = nový koreň. Zoom a posun pomocou d3.zoom (koliesko, ťahanie, pinch).
-const FAN = { r0: 72, ringW: 130, gens: 10, history: [], rootId: null, ready: false, extent: 0, extentB: 0, zoom: null, measureCtx: undefined };
+const FAN = { r0: 72, ringW: 130, ringDlhy: 230, gens: 10, history: [], rootId: null, ready: false, extent: 0, extentB: 0, zoom: null, measureCtx: undefined };
 // Farby rodových vetiev podľa starých rodičov (modrá = otcov otec, zelená = otcova matka, oranžová = matkin otec, červená = matkina matka).
 // Odtieň sa systematicky mení podľa generácie: bližšie k stredu sýtejší, smerom von svetlejší a jemnejší.
 const FAN_VETVY = [{ h: 214 }, { h: 138 }, { h: 28 }, { h: 350 }];
@@ -6041,7 +6057,7 @@ function fanBuildNodes(root, dolu) {
       const st = gen === 0 ? k : strana, vt = gen === 0 ? k * 2 : gen === 1 ? strana * 2 + k : vetva;
       const [m0, m1] = mapA(s, e);
       nodes.push({ person: p, gen: gen + 1, a0: m0, a1: m1, childFamId: child.famc, half: dolu ? 'bottom' : 'top', vetva: vt == null ? null : vt,
-        inner: FAN.r0 + gen * FAN.ringW, outer: FAN.r0 + (gen + 1) * FAN.ringW });
+        inner: fanPolomer(gen), outer: fanPolomer(gen + 1) });
       const np = new Set(path); np.add(p.id);
       addParents(p, gen + 1, s, e, np, st, vt);
     });
@@ -6050,9 +6066,20 @@ function fanBuildNodes(root, dolu) {
   return nodes;
 }
 
-function fanDrobnyRiadok(p, fs) {
-  const rok = String(p.birthDate || '').match(/\d{4}/);
-  return [{ t: fanFit(fanName(p) + (rok ? ' *' + rok[0] : ''), FAN.ringW - 10, fs, true), fs, bold: true, fill: '#3b2a17' }];
+// Vonkajší polomer prstenca k: od 7. generácie (k ≥ 6) sú prstence dlhšie, aby sa zmestilo celé meno.
+function fanPolomer(k) { return FAN.r0 + FAN.ringW * Math.min(k, 5) + FAN.ringDlhy * Math.max(0, k - 5); }
+// Dva riadky: meno, priezvisko a rodné meno / dátumy. Pridlhý riadok sa zmenší, nič sa neskracuje.
+function fanDvaRiadky(p, fs) {
+  const rodne = { sk: 'rod.', cs: 'roz.', en: 'née', de: 'geb.' }[currentLang] || 'rod.';
+  const meno = fanName(p) + (p.birthName && p.birthName !== p.lastName ? ` ${rodne} ${p.birthName}` : '');
+  const ctx = fanDvaRiadky.ctx || (fanDvaRiadky.ctx = document.createElement('canvas').getContext('2d'));
+  const riadok = (t, bold) => {
+    ctx.font = `${bold ? 'bold ' : ''}100px ${FAN_FONT}`;
+    const sirka = ctx.measureText(t).width / 100 * fs;
+    return { t, fs: Math.min(fs, fs * (FAN.ringDlhy - 14) / Math.max(1, sirka)), bold, fill: '#3b2a17' };
+  };
+  const datumy = fanDates(p);
+  return datumy ? [riadok(meno, true), riadok(datumy, false)] : [riadok(meno, true)];
 }
 
 function fanLayoutText(n) {
@@ -6060,7 +6087,7 @@ function fanLayoutText(n) {
   const R = (n.inner + n.outer) / 2;
   const span = n.a1 - n.a0;
   const nameFs = [0, 15, 14, 13, 12, 11, 11, 11, 11][n.gen] || 11;
-  const lines = n.gen >= 8 ? fanDrobnyRiadok(n.person, n.gen === 8 ? 9 : 6) : fanBuildLines(n.person, {
+  const lines = n.gen >= 6 ? fanDvaRiadky(n.person, { 6: 10, 7: 8, 8: 5 }[n.gen] || 3) : fanBuildLines(n.person, {
     // Text is aligned radially (from the centre towards the circumference),
     // so the available width is the thickness of the generation ring.
     maxW: FAN.ringW - 16,
@@ -6118,8 +6145,8 @@ function fanRender(refit) {
   const partner = fanLastPartner(root);
   const botNodes = partner ? fanBuildNodes(partner, true) : [];
   const nodes = topNodes.concat(botNodes);
-  FAN.extent = FAN.r0 + Math.max(1, d3.max(topNodes, n => n.gen) || 1) * FAN.ringW;
-  FAN.extentB = botNodes.length ? FAN.r0 + d3.max(botNodes, n => n.gen) * FAN.ringW : 0;
+  FAN.extent = fanPolomer(Math.max(1, d3.max(topNodes, n => n.gen) || 1));
+  FAN.extentB = botNodes.length ? fanPolomer(d3.max(botNodes, n => n.gen)) : 0;
 
   const arc = d3.arc();
   const segs = g.append('g').selectAll('g').data(nodes).join('g')
@@ -6250,7 +6277,7 @@ async function saveFanChartPdf() {
     clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
     clone.setAttribute('viewBox', `${vbX} ${vbY} ${vbW} ${vbH}`);
     // pri 9–10 generáciách väčší raster aj papier (A2); plocha plátna najviac 16 Mpx kvôli mobilom
-    const velky = Math.max(FAN.extent, FAN.extentB || 0) >= FAN.r0 + 8 * FAN.ringW;   // aspoň 9 nakreslených generácií
+    const velky = Math.max(FAN.extent, FAN.extentB || 0) >= fanPolomer(8);   // aspoň 9 nakreslených generácií
     const k = velky ? Math.min(3, 8192 / vbW, Math.sqrt(16e6 / (vbW * vbH))) : Math.min(1.5, 4096 / vbW);
     clone.setAttribute('width', Math.round(vbW * k)); clone.setAttribute('height', Math.round(vbH * k));
     clone.removeAttribute('class'); clone.removeAttribute('style');
@@ -7461,69 +7488,46 @@ function pdfBookOsobyHlavnejLiny() {
   return set;
 }
 
-// Určí názov rodu (priezvisko), pod ktorý patrí rodina v knihe
-function pdfBookRodKlucRodiny(fam) {
-  const P = treeData.persons;
-  const h = (fam.husbandId && P[fam.husbandId]) || null;
-  const w = (fam.wifeId && P[fam.wifeId]) || null;
-  const hlavna = h || w;
-  if (!hlavna) return '?';
-  const r = String(hlavna.lastName || hlavna.birthName || '').trim();
-  return r || '?';
-}
-
-// Zoznam všetkých rodov v rodokmeni pre ponuku výberu PDF knihy (hlavný rod ako prvý, ostatné abecedne)
-function pdfBookZoznamRodov() {
-  const P = treeData.persons;
-  const hlavnaOsoby = pdfBookOsobyHlavnejLiny();
-  const koren = P[hrebenDomovKoren()] || P[HREBEN.koren] || null;
-  const hlavnyRod = koren ? String(koren.lastName || koren.birthName || '').trim() : '';
-  const mapa = new Map(); // normKluc -> { kluc, nazov, count, jeHlavny }
-  const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-  const hlavnyNorm = norm(hlavnyRod);
-
-  Object.values(treeData.families || {}).forEach(fam => {
-    const h = (fam.husbandId && P[fam.husbandId]) || null;
-    const w = (fam.wifeId && P[fam.wifeId]) || null;
-    if (!h && !w) return;
-    if ((h && h.candidate) && (!w || w.candidate)) return; // kandidátov mimo hlavného stromu vynecháme
-    const rod = pdfBookRodKlucRodiny(fam);
-    const nk = norm(rod) || '?';
-    const vHlavnej = (nk === hlavnyNorm && hlavnyNorm !== '') || (fam.husbandId && hlavnaOsoby.has(fam.husbandId) && nk === hlavnyNorm);
-    if (!mapa.has(nk)) {
-      mapa.set(nk, { kluc: nk, rodNazov: rod, count: 0, jeHlavny: !!vHlavnej });
-    }
-    const item = mapa.get(nk);
-    item.count++;
-    if (vHlavnej) item.jeHlavny = true;
-  });
-
-  const zoznam = Array.from(mapa.values());
-  zoznam.sort((a, b) => {
-    if (a.jeHlavny !== b.jeHlavny) return a.jeHlavny ? -1 : 1;
-    return a.rodNazov.localeCompare(b.rodNazov, 'sk', { sensitivity: 'base' });
-  });
-  return zoznam;
-}
-
 // Aktuálny filter vybraných rodov pre PDF knihu (null = všetky rody)
 let PDF_BOOK_SELECTED_RODY = null;
+
+// Zoznam rodov (diagramov) pre ponuku PDF a DOCX knihy: hlavný ako prvý, ostatné abecedne
+function pdfBookZoznamRodov() {
+  const P = treeData.persons;
+  const koren = P[hrebenDomovKoren()] || P[HREBEN.koren] || null;
+  const rody = rodZoznam();
+  const hlavny = koren ? rodVrch(koren).id : null;
+  return [...rody.values()].sort((a, b) => ((b.vrch.id === hlavny) - (a.vrch.id === hlavny)) || rodZorad(a.vrch, b.vrch)).map(r => {
+    const clenovia = rodClenovia(r.vrch.id);
+    const count = Object.values(treeData.families || {}).filter(f => clenovia.has(f.husbandId) || clenovia.has(f.wifeId)).length;
+    return { kluc: r.vrch.id, rodNazov: rodPopis(r.vrch), count, jeHlavny: r.vrch.id === hlavny };
+  });
+}
+
+// Osoby z vybraných rodov; null = bez filtra (vybrané všetky rody, vtedy kniha obsahuje všetky rodiny)
+function pdfBookVybraniClenovia() {
+  if (!PDF_BOOK_SELECTED_RODY) return null;
+  if ([...rodZoznam().keys()].every(id => PDF_BOOK_SELECTED_RODY.has(id))) return null;
+  const set = new Set();
+  PDF_BOOK_SELECTED_RODY.forEach(id => rodClenovia(id).forEach(x => set.add(x)));
+  return set;
+}
 
 // Zoznam rodín knihy: hlavná línia chronologicky ako prvá, potom ostatné abecedne (filtrované podľa PDF_BOOK_SELECTED_RODY)
 function pdfBookRodinyZoznam() {
   const P = treeData.persons;
   const hlavnaOsoby = pdfBookOsobyHlavnejLiny();
   const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const vybrani = pdfBookVybraniClenovia();
   const hlavne = [], ostatne = [];
   Object.values(treeData.families).forEach(fam => {
     const h = (fam.husbandId && P[fam.husbandId]) || null;
     const w = (fam.wifeId && P[fam.wifeId]) || null;
     if (!h && !w) return;                                     // prázdna rodina sa do knihy nedostane
     if ((h && h.candidate) && (!w || w.candidate)) return;
-    const rodKluc = norm(pdfBookRodKlucRodiny(fam)) || '?';
-    if (PDF_BOOK_SELECTED_RODY && !PDF_BOOK_SELECTED_RODY.has(rodKluc)) return;
+    if (vybrani && !vybrani.has(fam.husbandId) && !vybrani.has(fam.wifeId)) return;
     const rok = Math.min(h ? pdfBookRokHodnota(h) : 9999, w ? pdfBookRokHodnota(w) : 9999);
-    const rec = { fam, nazov: pdfBookNazovRodiny(fam), rok, priezvisko: pdfBookSortKluc(fam), rodKluc };
+    const rec = { fam, nazov: pdfBookNazovRodiny(fam), rok, priezvisko: pdfBookSortKluc(fam) };
     const vHlavnej = (fam.husbandId && hlavnaOsoby.has(fam.husbandId)) || (fam.wifeId && hlavnaOsoby.has(fam.wifeId));
     (vHlavnej ? hlavne : ostatne).push(rec);
   });
@@ -8138,7 +8142,7 @@ function vytvorPdfKnihu() {
       <label class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl hover:bg-slate-100/80 border border-slate-200/80 bg-white cursor-pointer transition select-none">
         <span class="flex items-center gap-2.5 min-w-0">
           <input type="checkbox" class="pdf-rod-cb w-4 h-4 accent-amber-600 rounded cursor-pointer flex-shrink-0" value="${esc(r.kluc)}" checked>
-          <span class="text-xs sm:text-sm font-semibold text-slate-800 truncate">${esc(label)}</span>
+          <span class="text-xs sm:text-sm font-semibold text-slate-800 break-words min-w-0">${esc(label)}</span>
         </span>
         <span class="text-[10px] sm:text-xs font-medium text-slate-400 flex-shrink-0">${r.count}×</span>
       </label>`;
@@ -8396,7 +8400,7 @@ function vytvorDocxKnihu() {
   ov.className = 'fixed inset-0 z-[115] flex items-center justify-center p-3 sm:p-6';
   const itemsHtml = rody.map(r => {
     const label = t('rodFamily').replace('{N}', r.rodNazov) + (r.jeHlavny ? ` (${t('rodMainOpt')})` : '');
-    return `<label class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl hover:bg-slate-100/80 border border-slate-200/80 bg-white cursor-pointer transition select-none"><span class="flex items-center gap-2.5 min-w-0"><input type="checkbox" class="docx-rod-cb w-4 h-4 accent-emerald-700 rounded cursor-pointer flex-shrink-0" value="${esc(r.kluc)}" checked><span class="text-xs sm:text-sm font-semibold text-slate-800 truncate">${esc(label)}</span></span><span class="text-[10px] sm:text-xs font-medium text-slate-400 flex-shrink-0">${r.count}×</span></label>`;
+    return `<label class="flex items-center justify-between gap-3 px-3 py-2 rounded-xl hover:bg-slate-100/80 border border-slate-200/80 bg-white cursor-pointer transition select-none"><span class="flex items-center gap-2.5 min-w-0"><input type="checkbox" class="docx-rod-cb w-4 h-4 accent-emerald-700 rounded cursor-pointer flex-shrink-0" value="${esc(r.kluc)}" checked><span class="text-xs sm:text-sm font-semibold text-slate-800 break-words min-w-0">${esc(label)}</span></span><span class="text-[10px] sm:text-xs font-medium text-slate-400 flex-shrink-0">${r.count}×</span></label>`;
   }).join('');
   ov.innerHTML = `<div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" data-docx-close="1"></div>
     <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md flex flex-col max-h-[88vh] border border-slate-200 overflow-hidden">
