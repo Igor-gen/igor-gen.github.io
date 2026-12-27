@@ -1414,10 +1414,10 @@ function createNewTree() {
 
 // ===== Časová os osoby =====
 const CAS_I18N = {
-  sk:{title:'Časová os',family:'Rodinné udalosti',notes:'Dátumy z poznámok',save:'Uložiť do MD',close:'Zavrieť',birth:'Narodenie',death:'Úmrtie',marriage:'Sobáš',child:'Narodenie dieťaťa',dFather:'Úmrtie otca',dMother:'Úmrtie matky',dSpouse:'Úmrtie partnera',dChild:'Úmrtie dieťaťa',addr:'Bydlisko',occ:'Povolanie',note:'Z poznámky',nodate:'Bez dátumu',bio:'Životopis',age:'vek',empty:'Žiadne udalosti.'},
-  cs:{title:'Časová osa',family:'Rodinné události',notes:'Data z poznámek',save:'Uložit do MD',close:'Zavřít',birth:'Narození',death:'Úmrtí',marriage:'Sňatek',child:'Narození dítěte',dFather:'Úmrtí otce',dMother:'Úmrtí matky',dSpouse:'Úmrtí partnera',dChild:'Úmrtí dítěte',addr:'Bydliště',occ:'Povolání',note:'Z poznámky',nodate:'Bez data',bio:'Životopis',age:'věk',empty:'Žádné události.'},
-  en:{title:'Timeline',family:'Family events',notes:'Dates from notes',save:'Save as MD',close:'Close',birth:'Birth',death:'Death',marriage:'Marriage',child:'Birth of a child',dFather:'Death of father',dMother:'Death of mother',dSpouse:'Death of partner',dChild:'Death of a child',addr:'Residence',occ:'Occupation',note:'From a note',nodate:'No date',bio:'Biography',age:'age',empty:'No events.'},
-  de:{title:'Zeitleiste',family:'Familienereignisse',notes:'Daten aus Notizen',save:'Als MD speichern',close:'Schließen',birth:'Geburt',death:'Tod',marriage:'Heirat',child:'Geburt eines Kindes',dFather:'Tod des Vaters',dMother:'Tod der Mutter',dSpouse:'Tod des Partners',dChild:'Tod eines Kindes',addr:'Wohnort',occ:'Beruf',note:'Aus einer Notiz',nodate:'Ohne Datum',bio:'Lebenslauf',age:'Alter',empty:'Keine Ereignisse.'}
+  sk:{title:'Časová os',family:'Rodinné udalosti',notes:'Ďalšie dátumy z poznámok a príbehu',story:'Z príbehu',save:'Uložiť do MD',close:'Zavrieť',birth:'Narodenie',death:'Úmrtie',marriage:'Sobáš',child:'Narodenie dieťaťa',dFather:'Úmrtie otca',dMother:'Úmrtie matky',dSpouse:'Úmrtie partnera',dChild:'Úmrtie dieťaťa',addr:'Bydlisko',occ:'Povolanie',note:'Z poznámky',nodate:'Bez dátumu',bio:'Životopis',age:'vek',empty:'Žiadne udalosti.'},
+  cs:{title:'Časová osa',family:'Rodinné události',notes:'Další data z poznámek a příběhu',story:'Z příběhu',save:'Uložit do MD',close:'Zavřít',birth:'Narození',death:'Úmrtí',marriage:'Sňatek',child:'Narození dítěte',dFather:'Úmrtí otce',dMother:'Úmrtí matky',dSpouse:'Úmrtí partnera',dChild:'Úmrtí dítěte',addr:'Bydliště',occ:'Povolání',note:'Z poznámky',nodate:'Bez data',bio:'Životopis',age:'věk',empty:'Žádné události.'},
+  en:{title:'Timeline',family:'Family events',notes:'More dates from notes and story',story:'From the story',save:'Save as MD',close:'Close',birth:'Birth',death:'Death',marriage:'Marriage',child:'Birth of a child',dFather:'Death of father',dMother:'Death of mother',dSpouse:'Death of partner',dChild:'Death of a child',addr:'Residence',occ:'Occupation',note:'From a note',nodate:'No date',bio:'Biography',age:'age',empty:'No events.'},
+  de:{title:'Zeitleiste',family:'Familienereignisse',notes:'Weitere Daten aus Notizen und Geschichte',story:'Aus der Geschichte',save:'Als MD speichern',close:'Schließen',birth:'Geburt',death:'Tod',marriage:'Heirat',child:'Geburt eines Kindes',dFather:'Tod des Vaters',dMother:'Tod der Mutter',dSpouse:'Tod des Partners',dChild:'Tod eines Kindes',addr:'Wohnort',occ:'Beruf',note:'Aus einer Notiz',nodate:'Ohne Datum',bio:'Lebenslauf',age:'Alter',empty:'Keine Ereignisse.'}
 };
 const casT = k => (CAS_I18N[currentLang] || CAS_I18N.sk)[k];
 let casOsobaId = null;
@@ -1442,6 +1442,8 @@ function casVek(nar, x) {
   return v >= 0 ? v : null;
 }
 // Pozbiera udalosti osoby; vráti { datovane, bezDatumu }.
+// Rovnaký dátum: zhodný rok a mesiac aj deň, pokiaľ ich obe strany uvádzajú.
+const casRovnaky = (a, b) => a.y === b.y && (!a.m || !b.m || a.m === b.m) && (!a.d || !b.d || a.d === b.d);
 function casUdalosti(p, volby) {
   const zoznam = [], nar = casDatum(p.birthDate), umr = casDatum(p.deathDate);
   const pridaj = (druh, ikona, nazov, datumText, detail, extra = {}) => zoznam.push({ druh, ikona, nazov, datumText: String(datumText || '').trim(), datum: casDatum(datumText), detail: (detail || '').trim(), ...extra });
@@ -1468,16 +1470,39 @@ function casUdalosti(p, volby) {
     [[rod.father, 'dFather'], [rod.mother, 'dMother']].forEach(([o, k]) => { if (o && pocas(o.deathDate)) pridaj('family', '🕯️', casT(k), o.deathDate, casMeno(o)); });
     partneri.forEach(s => { if (pocas(s.person.deathDate)) pridaj('family', '🕯️', casT('dSpouse'), s.person.deathDate, casMeno(s.person)); });
   }
-  if (volby.poznamky) {
-    (p.notes || []).forEach(n => {
-      // delí na vety, ale nie za bodkou v dátume (1. 9. 1906)
-      storyPlain(n).split(/\n+|(?<=[^\d\s][.!?])\s+(?=\p{Lu}|\d)/u).forEach(veta => {
-        const m = veta.match(/(?:\d{1,2}\.\s*){0,2}(?<!\d)(?:1[5-9]\d\d|20\d\d)(?!\d)/);
-        if (m) pridaj('note', '📝', casT('note'), m[0], veta);
-      });
-    });
-  }
   if (p.deathDate || p.deathPlace) pridaj('death', '✝', casT('death'), p.deathDate, p.deathPlace);
+  // Zápis na karte má prednosť: vlastná udalosť „narodenie / sobáš / úmrtie“ s rovnakým dátumom sa neopakuje.
+  const zakladne = { birth: /naroden|narozen|birth|geburt/i, marriage: /sob[aá]š|svadb|s[ňn]atek|marriage|wedding|heirat|hochzeit/i, death: /úmrt|death|^tod/i };
+  const videne = new Set();
+  for (let i = zoznam.length - 1; i >= 0; i--) {
+    const u = zoznam[i], opakuje = u.druh === 'event' && u.datum && Object.entries(zakladne).some(([druh, vzor]) =>
+      vzor.test(u.nazov) && zoznam.some(z => z.druh === druh && z.datum && casRovnaky(z.datum, u.datum)));
+    const kluc = [u.druh, u.nazov, u.datumText, u.detail].join('|');
+    if (opakuje || videne.has(kluc)) zoznam.splice(i, 1); else videne.add(kluc);
+  }
+  // Z poznámok a potom z príbehu sa berú iba dátumy, ktoré na karte ešte nie sú.
+  if (volby.poznamky) {
+    const zname = zoznam.map(u => u.datum).filter(Boolean);
+    (p.addresses || []).concat(p.occupations || []).forEach(r => [r.dateFrom, r.dateTo].forEach(d => { const x = casDatum(d); if (x) zname.push(x); }));
+    const znamy = x => zname.some(z => casRovnaky(z, x));
+    const prejdi = (text, druh, ikona, nazov) => {
+      // delí na vety, ale nie za bodkou v dátume (1. 9. 1906)
+      String(text || '').split(/\n+|(?<=[^\d\s][.!?])\s+(?=\p{Lu}|\d)/u).forEach(veta => {
+        const najdene = veta.match(/(?:\d{1,2}\.\s*){0,2}(?<!\d)(?:1[5-9]\d\d|20\d\d)(?!\d)/g);
+        if (!najdene) return;
+        const datumy = najdene.map(casDatum).filter(Boolean);
+        // obdobie (1920–1925, od 1920 do 1925) sa preskočí, ak je známy jeho začiatok alebo koniec
+        const obdobie = /\d{4}\s*(?:[–—-]|do|až|to|bis)\s*(?:\d{1,2}\.\s*){0,2}\d{4}/.test(veta);
+        if (obdobie && datumy.some(znamy)) return;
+        const k = datumy.findIndex(x => !znamy(x));
+        if (k >= 0) pridaj(druh, ikona, nazov, najdene[k], veta.trim());
+        zname.push(...datumy);
+      });
+    };
+    (p.notes || []).filter(n => !String(n).startsWith(STORY_NOTE_PREFIX) && !String(n).startsWith(PREF_OCC_NOTE_PREFIX))
+      .forEach(n => prejdi(storyPlain(n), 'note', '📝', casT('note')));
+    if (p.story) prejdi(storyPlain(p.story), 'note', '📖', casT('story'));
+  }
   zoznam.forEach(u => { u.vek = u.druh === 'birth' ? null : casVek(nar, u.datum); });
   const poradie = u => u.druh === 'birth' ? -1 : casKluc(u.datum);
   return {
@@ -5877,7 +5902,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '25_12_2026_V33';
+const APP_VERSION = '27_12_2026_V33';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
