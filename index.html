@@ -2717,18 +2717,25 @@ function fitTreeToView() { if (!canvas) return; if (CANDIDATE_MODE) { if (!HREBE
 // Terčík „Vycentrovať na osobu“: prepne sa na diagram, na ktorom je osoba (ak nie je aktuálny),
 // vycentruje bublinu osoby do stredu plátna a priblíži pohľad aspoň o +50 % oproti
 // mierke, ktorou by sa celý diagram vošiel na plochu (čitateľná bublina aj vo veľkom rode).
-function centerOnPerson(personId) {
+function centerOnPerson(personId, minMierka = 0.1) {
   const p = treeData.persons[personId]; if (!p || !canvas) return;
   // Kandidát sa ukáže iba na plátne Kandidáti, ne-kandidát iba na hlavnom diagrame – podľa príznaku osoby sa otvorí správne plátno.
   if (!!p.candidate !== CANDIDATE_MODE) prepniKandidati(!!p.candidate);
-  let z = HREBEN.aktualna, u = z && z.uzly.find(n => n.os.id === personId);
-  if (!u) for (const zz of HREBEN.zony) { u = zz.uzly.find(n => n.os.id === personId); if (u) { z = zz; break; } }
-  if (!u && CANDIDATE_MODE) { hrebenObnov(); selectPerson(personId, false); fitCandidateView(); return; }
-  if (!u) { hrebenNastavKoren(personId, true); return; }    // osoba mimo otvorených diagramov: len dočasný pohľad, domov sa nemení
+  let z, u;
+  const najdi = () => {
+    z = HREBEN.aktualna; u = z && z.uzly.find(n => n.os.id === personId);
+    if (!u) for (const zz of HREBEN.zony) { u = zz.uzly.find(n => n.os.id === personId); if (u) { z = zz; break; } }
+  };
+  najdi();
+  if (!u) {   // osoba mimo otvorených diagramov: prekresliť, prípadne dočasný pohľad (domov sa nemení)
+    if (CANDIDATE_MODE) hrebenObnov(); else hrebenNastavKoren(personId, true);
+    najdi();
+    if (!u) { selectPerson(personId, false); if (CANDIDATE_MODE) fitCandidateView(); return; }
+  }
   if (z !== HREBEN.aktualna) { HREBEN.aktualna = z; HREBEN.cesta = hrebenCestaAktualnej(); }
   selectPerson(personId, false);
   const fit = hrebenPohladNaZony([z], 1.2);                  // mierka „celý diagram na plochu“
-  const sc = Math.min(Math.max(0.1, fit.scale * 1.5), 2.5); // aspoň +50 % zoom oproti nej
+  const sc = Math.min(Math.max(minMierka, fit.scale * 1.5), 2.5); // aspoň +50 % zoom oproti nej
   const cx = u.x + z.dx, cy = (u.y != null ? u.y : 0);       // svetový stred bubliny osoby
   hrebenPrejdiNa(z, false, { scale: sc, panX: canvas.width / 2 - cx * sc, panY: canvas.height / 2 - cy * sc });
 }
@@ -4132,17 +4139,16 @@ function savePersonForm(e) {
   try { vrateneKandidati = vratOdpojenychNaKandidatov(id); } catch (e) {}
 
   closePersonEditor(); autoLayoutTree(false);
-  if (isNew && canvas && !CANDIDATE_MODE) { panX = canvas.width / 2 - p.x * scale; panY = canvas.height / 2 - p.y * scale; }
   selectPerson(p.id); updateCountsUI(); showToast(t('msgSaveOk'), "success"); autoSaveNow();
   if (CANDIDATE_MODE) fitCandidateView();
   if (vrateneKandidati) {
     showToast(t('msgUnlinkedCand'), "info");
-    if (!CANDIDATE_MODE) { prepniKandidati(true); centerOnPerson(p.id); }
   }
   if (prepojeno) {
     showToast(t('msgLinked'), "success");
-    if (CANDIDATE_MODE && !kandidatiPocet()) { prepniKandidati(false); centerOnPerson(p.id); }
   }
+  // Nová, odpojená či práve pripojená osoba sa ukáže vycentrovaná na svojom plátne (hlavnom alebo Kandidáti).
+  if (isNew || vrateneKandidati || prepojeno) centerOnPerson(p.id, 0.8);
 }
 
 // ===== PREPOJENIE KANDIDÁTSKEJ VETVY S RODOKMEŇOM =====
@@ -5871,7 +5877,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '25_12_2026_V32';
+const APP_VERSION = '25_12_2026_V33';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
