@@ -81,7 +81,7 @@ jobs:
         run: cp navod.pdf site/navod.pdf
 
       - name: Copy plagat-ram.jpg to site
-        run: cp navod.pdf site/plagat-ram.jpg
+        run: cp plagat-ram.jpg site/plagat-ram.jpg
 
       - uses: actions/configure-pages@v5
 
