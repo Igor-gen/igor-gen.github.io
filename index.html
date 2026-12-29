@@ -5907,7 +5907,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '28_12_2026_V38';
+const APP_VERSION = '29_12_2026_V39';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
@@ -6302,10 +6302,10 @@ function fanSetGens(v) {
 }
 
 // ===== Secesný plagát vejárového grafu (tlač) =====
-const PLAGAT_RAM_URL = 'plagat-ram.jpg';   // rám leží v tom istom priečinku ako index.html (GitHub); sťahuje sa až pri generovaní
+const PLAGAT_RAM_SUBORY = ['plagat-ram.jpg', 'plagat-ram.png', 'plagat-ram.svg', 'plagat-ram.jpeg'];   // v tom istom priečinku ako index.html; berie sa prvý, ktorý existuje
 const PLAGAT_I18N = {
-  sk:{offline:'Použité náhradné písma (bez internetu).',btn:'Plagát na tlač (PDF)',gens:'generácií',title:'Rodokmeň',sub:'predkovia',prep:'Pripravujem plagát…',noFrame:'Nepodarilo sa načítať rám plagátu (plagat-ram.jpg).',small:'Pri 8 a 9 generáciách je vonkajšie písmo veľmi drobné aj na A0. Pokračovať?',mem:'Zariadenie nezvládlo takto veľký obrázok. Skús to na počítači.'},
-  cs:{offline:'Použita náhradní písma (bez internetu).',btn:'Plakát k tisku (PDF)',gens:'generací',title:'Rodokmen',sub:'předkové',prep:'Připravuji plakát…',noFrame:'Nepodařilo se načíst rám plakátu (plagat-ram.jpg).',small:'Při 8 a 9 generacích je vnější písmo velmi drobné i na A0. Pokračovat?',mem:'Zařízení takto velký obrázek nezvládlo. Zkus to na počítači.'},
+  sk:{offline:'Použité náhradné písma (bez internetu).',btn:'Plagát na tlač (PDF)',gens:'generácií',title:'Rodokmeň',sub:'predkovia',prep:'Pripravujem plagát…',noFrame:'Nepodarilo sa načítať rám plagátu (plagat-ram.jpg / .png / .svg).',small:'Pri 8 a 9 generáciách je vonkajšie písmo veľmi drobné aj na A0. Pokračovať?',mem:'Zariadenie nezvládlo takto veľký obrázok. Skús to na počítači.'},
+  cs:{offline:'Použita náhradní písma (bez internetu).',btn:'Plakát k tisku (PDF)',gens:'generací',title:'Rodokmen',sub:'předkové',prep:'Připravuji plakát…',noFrame:'Nepodařilo se načíst rám plakátu (plagat-ram.jpg / .png / .svg).',small:'Při 8 a 9 generacích je vnější písmo velmi drobné i na A0. Pokračovat?',mem:'Zařízení takto velký obrázek nezvládlo. Zkus to na počítači.'},
   en:{offline:'Substitute fonts used (offline).',btn:'Print poster (PDF)',gens:'generations',title:'Family tree',sub:'ancestors of',prep:'Preparing the poster…',noFrame:'The poster frame (plagat-ram.jpg) could not be loaded.',small:'With 8 or 9 generations the outer text is very small even on A0. Continue?',mem:'This device could not handle such a large image. Try on a computer.'},
   de:{offline:'Ersatzschriften verwendet (offline).',btn:'Poster zum Drucken (PDF)',gens:'Generationen',title:'Stammbaum',sub:'Vorfahren von',prep:'Poster wird erstellt…',noFrame:'Der Posterrahmen (plagat-ram.jpg) konnte nicht geladen werden.',small:'Bei 8 und 9 Generationen ist die äußere Schrift selbst auf A0 sehr klein. Fortfahren?',mem:'Das Gerät konnte ein so großes Bild nicht verarbeiten. Am Computer versuchen.'}
 };
@@ -6387,6 +6387,22 @@ function plagatObrazok(url) {
   return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('img')); i.src = url; });
 }
 // Vykreslí len predkov v secesných farbách do samostatného SVG; náhľad na obrazovke potom obnoví.
+// Stiahne rám; server sa vždy opýta nanovo (zapamätaná chyba 404 by inak blokovala nahratý súbor), offline poslúži uložená kópia.
+async function plagatRam() {
+  const pokusy = [];
+  for (const subor of PLAGAT_RAM_SUBORY) {
+    let res = await fetch(subor, { cache: 'no-cache' }).catch(() => null);
+    if (!res) res = await fetch(subor, { cache: 'force-cache' }).catch(() => null);
+    if (!res || !res.ok) { pokusy.push(`${subor}: ${res ? res.status : 'offline'}`); continue; }
+    let blob = await res.blob();
+    if (subor.endsWith('.svg')) blob = new Blob([blob], { type: 'image/svg+xml' });
+    const url = URL.createObjectURL(blob);
+    const obr = await plagatObrazok(url).catch(() => null);
+    if (obr && obr.naturalWidth && obr.naturalHeight) return { obr, url };
+    URL.revokeObjectURL(url); pokusy.push(`${subor}: ${blob.type || '?'}`);
+  }
+  throw new Error(`${plagatT('noFrame')} [${new URL('.', location.href).href} – ${pokusy.join(', ')}]`);
+}
 function plagatGraf(gens, sirkaNaPx, pismaCss) {
   const povodne = FAN.gens, povodneFont = FAN_FONT;
   FAN_FONT = "'Philosopher', Candara, Optima, 'Trebuchet MS', 'Segoe UI', sans-serif";   // náhrady pre offline
@@ -6438,10 +6454,8 @@ async function saveFanPoster() {
   loaderZaciatok(plagatT('prep'));
   let ramUrl = null, grafUrl = null;
   try {
-    const res = await fetch(PLAGAT_RAM_URL, { cache: 'force-cache' }).catch(() => null);
-    if (!res || !res.ok) throw new Error(plagatT('noFrame'));
-    ramUrl = URL.createObjectURL(await res.blob());
-    const ram = await plagatObrazok(ramUrl).catch(() => { throw new Error(plagatT('noFrame')); });
+    const nacitany = await plagatRam();
+    ramUrl = nacitany.url; const ram = nacitany.obr;
 
     const format = gens > 7 ? 'a0' : 'a1';
     const [mmW, mmH] = format === 'a0' ? [1189, 841] : [841, 594];
