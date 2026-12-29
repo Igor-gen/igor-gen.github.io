@@ -384,9 +384,14 @@
     </div>
 
     <!-- KANDIDÁTI: oranžové tlačidlo vpravo hore – prepína medzi hlavným diagramom a plátnom kandidátov -->
-    <button id="btnCandidates" onclick="prepniKandidati(!CANDIDATE_MODE)" class="absolute top-4 right-4 z-[16] px-3.5 py-2 rounded-2xl bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white text-[11px] sm:text-xs font-semibold shadow-lg border border-orange-400/60 flex items-center gap-1.5 transition">
+    <div id="canvasTopRight" class="absolute top-4 right-4 z-[16] flex items-stretch gap-2">
+      <button id="btnDomov" type="button" onclick="hrebenNavratNaHlavny()" aria-label="Návrat na hlavný diagram" onmouseenter="this.title = t('btnMainDiagram')" class="px-3 rounded-2xl bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white shadow-lg border border-orange-400/60 flex items-center justify-center transition">
+        <i class="ph-bold ph-house text-base"></i>
+      </button>
+    <button id="btnCandidates" onclick="prepniKandidati(!CANDIDATE_MODE)" class="px-3.5 py-2 rounded-2xl bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white text-[11px] sm:text-xs font-semibold shadow-lg border border-orange-400/60 flex items-center gap-1.5 transition">
       <i class="ph-bold ph-users-three"></i> <span id="btnCandidatesLabel">Kandidáti</span>
     </button>
+    </div>
   </main>
 
   <!-- RIGHT DETAIL PANEL (MOBILE OFF-CANVAS) -->
@@ -5902,7 +5907,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '27_12_2026_V33';
+const APP_VERSION = '28_12_2026_V38';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
@@ -5960,7 +5965,7 @@ function fanVetvaStredu(root, topNodes) {
 }
 // Posledný partner = posledný v existujúcom poradí partnerov osoby (rovnaké poradie a filter ako pri zobrazení mien partnerov v segmente).
 function fanLastPartner(p) { const ps = fanPartners(p, null); return ps.length ? ps[ps.length - 1] : null; }
-const FAN_FONT = 'Georgia, "Times New Roman", serif';
+let FAN_FONT = 'Georgia, "Times New Roman", serif';
 
 function fanName(p) { return `${p.firstName || ''} ${p.lastName || ''}`.trim() || t('fanUnknown'); }
 
@@ -6118,7 +6123,7 @@ function fanLayoutText(n) {
   const R = (n.inner + n.outer) / 2;
   const span = n.a1 - n.a0;
   const nameFs = [0, 15, 14, 13, 12, 11, 11, 11, 11][n.gen] || 11;
-  const lines = n.gen >= 6 ? fanDvaRiadky(n.person, { 6: 10, 7: 8, 8: 5 }[n.gen] || 3) : fanBuildLines(n.person, {
+  const lines = FAN.plagat && n.gen <= 2 ? plagatVnutorne(n.person) : n.gen >= 6 ? fanDvaRiadky(n.person, { 6: 10, 7: 8, 8: 5 }[n.gen] || 3) : fanBuildLines(n.person, {
     // Text is aligned radially (from the centre towards the circumference),
     // so the available width is the thickness of the generation ring.
     maxW: FAN.ringW - 16,
@@ -6173,7 +6178,7 @@ function fanRender(refit) {
   titleEl.textContent = `${t('btnFanChart')} – ${fanName(root)} (${hlbka[currentLang] || hlbka.sk}: ${fanHlbka(root.id) + 1})`;
 
   const topNodes = fanBuildNodes(root, false);
-  const partner = fanLastPartner(root);
+  const partner = FAN.plagat ? null : fanLastPartner(root);   // plagát obsahuje len predkov
   const botNodes = partner ? fanBuildNodes(partner, true) : [];
   const nodes = topNodes.concat(botNodes);
   FAN.extent = fanPolomer(Math.max(1, d3.max(topNodes, n => n.gen) || 1));
@@ -6256,6 +6261,7 @@ function toggleFanChartMenu() {
   const menu = document.getElementById('fanChartMenu');
   menu.classList.toggle('hidden');
   if (!menu.classList.contains('hidden')) {
+    plagatPopisky();
     const inp = document.getElementById('fanRootSearch'); inp.value = '';
     fanRenderRootList('');
   }
@@ -6293,6 +6299,205 @@ function fanChartGoBack() {
 function fanSetGens(v) {
   FAN.gens = Math.min(10, Math.max(2, parseInt(v, 10) || 10));
   fanRender(true);
+}
+
+// ===== Secesný plagát vejárového grafu (tlač) =====
+const PLAGAT_RAM_URL = 'plagat-ram.jpg';   // rám leží v tom istom priečinku ako index.html (GitHub); sťahuje sa až pri generovaní
+const PLAGAT_I18N = {
+  sk:{offline:'Použité náhradné písma (bez internetu).',btn:'Plagát na tlač (PDF)',gens:'generácií',title:'Rodokmeň',sub:'predkovia',prep:'Pripravujem plagát…',noFrame:'Nepodarilo sa načítať rám plagátu (plagat-ram.jpg).',small:'Pri 8 a 9 generáciách je vonkajšie písmo veľmi drobné aj na A0. Pokračovať?',mem:'Zariadenie nezvládlo takto veľký obrázok. Skús to na počítači.'},
+  cs:{offline:'Použita náhradní písma (bez internetu).',btn:'Plakát k tisku (PDF)',gens:'generací',title:'Rodokmen',sub:'předkové',prep:'Připravuji plakát…',noFrame:'Nepodařilo se načíst rám plakátu (plagat-ram.jpg).',small:'Při 8 a 9 generacích je vnější písmo velmi drobné i na A0. Pokračovat?',mem:'Zařízení takto velký obrázek nezvládlo. Zkus to na počítači.'},
+  en:{offline:'Substitute fonts used (offline).',btn:'Print poster (PDF)',gens:'generations',title:'Family tree',sub:'ancestors of',prep:'Preparing the poster…',noFrame:'The poster frame (plagat-ram.jpg) could not be loaded.',small:'With 8 or 9 generations the outer text is very small even on A0. Continue?',mem:'This device could not handle such a large image. Try on a computer.'},
+  de:{offline:'Ersatzschriften verwendet (offline).',btn:'Poster zum Drucken (PDF)',gens:'Generationen',title:'Stammbaum',sub:'Vorfahren von',prep:'Poster wird erstellt…',noFrame:'Der Posterrahmen (plagat-ram.jpg) konnte nicht geladen werden.',small:'Bei 8 und 9 Generationen ist die äußere Schrift selbst auf A0 sehr klein. Fortfahren?',mem:'Das Gerät konnte ein so großes Bild nicht verarbeiten. Am Computer versuchen.'}
+};
+const plagatT = k => (PLAGAT_I18N[currentLang] || PLAGAT_I18N.sk)[k];
+// Kde v ráme leží graf (podiely šírky a výšky obrázka): stred polkruhu, polomer a riadky nadpisu medzi postavami
+const PLAGAT_PLOCHA = { cx: 0.5, cy: 0.712, r: 0.372, textY: 0.928, textW: 0.185, textH: 0.072 };
+const PLAGAT_FARBA = '#5e4310';   // tmavá zlatohnedá
+const PLAGAT_FONTY = 'https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Philosopher:wght@400;700&display=swap';
+const PLAGAT_FARBY = ['#e9d7a8', '#cfd8b6', '#e8cdbd', '#efe0b4', '#dfe3c8', '#eed9cd', '#f2e8c9', '#e4e7d3', '#f1e2d8', '#f5eeda'];
+// Písma sa vložia priamo do SVG (obrázok SVG nemá prístup k písmam stránky).
+let plagatPismaCache = null;
+async function plagatPisma() {
+  if (plagatPismaCache) return plagatPismaCache;
+  const limit = () => (AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : {});
+  const css = await (await fetch(PLAGAT_FONTY, limit())).text();
+  const bloky = (css.match(/@font-face\s*{[^}]*}/g) || []).filter(b => !/unicode-range/.test(b) || /U\+0000-00FF|U\+0100-0/i.test(b));
+  const hotove = await Promise.all(bloky.map(async b => {
+    const url = (b.match(/url\(([^)]+)\)/) || [])[1].replace(/["']/g, '');
+    const blob = await (await fetch(url, limit())).blob();
+    const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
+    return b.replace(/url\([^)]+\)/, `url(${data})`);
+  }));
+  if (!hotove.length) throw new Error('fonts');
+  const styl = document.createElement('style'); styl.textContent = hotove.join(''); document.head.appendChild(styl);
+  const vzorka = 'AaČčŇňŽžĽľŤťÁáÝýÔô';
+  await Promise.all(['700 40px Cinzel', '400 40px Philosopher', '700 40px Philosopher'].map(f => document.fonts.load(f, vzorka)));
+  return (plagatPismaCache = styl.textContent);
+}
+// Predvolený text v rámčeku. V slovenčine a češtine je krstné meno aj priezvisko v 2. páde;
+// nezvyčajné tvary sa dajú v menu grafu prepísať.
+function plagatSlovoPad(slovo, zena, cz, priezvisko) {
+  if (!slovo) return '';
+  const zvlast = cz
+    ? { Petr: 'Petra', Pavel: 'Pavla', Karel: 'Karla', Alexandr: 'Alexandra', 'Zdeněk': 'Zdeňka', 'Vojtěch': 'Vojtěcha' }
+    : { Peter: 'Petra', Pavol: 'Pavla', Alexander: 'Alexandra' };
+  if (!priezvisko && zvlast[slovo]) return zvlast[slovo];
+  const bez = n => slovo.slice(0, -n);
+  if (zena) {
+    if (priezvisko) {                                  // Kováčová → Kováčovej / Kováčové; iné ženské priezviská sa neskloňujú
+      if (/á$/.test(slovo)) return bez(1) + (cz ? 'é' : 'ej');
+      return /a$/.test(slovo) && !/ova$/i.test(slovo) ? plagatSlovoPad(slovo, true, cz, false) : slovo;
+    }
+    if (/ia$/i.test(slovo)) return bez(1) + 'e';       // Mária → Márie
+    if (/a$/i.test(slovo)) {
+      if (/[cčjřďťň]a$/i.test(slovo) || (!cz && /[šž]a$/i.test(slovo))) return bez(1) + 'e';
+      if (cz && /[šž]a$/i.test(slovo)) return bez(1) + 'i';
+      return bez(1) + 'y';                             // Anna → Anny
+    }
+    return slovo;
+  }
+  if (/ý$/.test(slovo)) return bez(1) + 'ého';         // Veselý → Veselého
+  if (/í$/.test(slovo)) return slovo + (cz ? 'ho' : 'ho'); // Krejčí → Krejčího, Jiří → Jiřího
+  if (/ů$/.test(slovo)) return slovo;                  // Janů sa neskloňuje
+  if (/[iy]$/i.test(slovo)) return slovo + 'ho';
+  if (/[eé]$/i.test(slovo)) return slovo + 'ho';
+  if (/a$/i.test(slovo)) return bez(1) + (cz ? 'y' : 'u');   // Sloboda → Slobodu / Svoboda → Svobody
+  if (/o$/i.test(slovo)) return bez(1) + 'a';          // Janko → Janka
+  if (/(ek|ok)$/i.test(slovo) && slovo.length > 3) return bez(2) + 'ka';   // Marek → Marka
+  if (/ec$/i.test(slovo) && slovo.length > 3) return bez(2) + (cz ? 'ce' : 'ca');  // Němec → Němce, Nemec → Nemca
+  if (cz && /[žščřcjďťň]$/i.test(slovo)) return slovo + 'e';   // Tomáš → Tomáše
+  return slovo + 'a';                                  // Sklenčár → Sklenčára
+}
+const plagatPad = (text, zena, cz, priezvisko) => String(text || '').split(/([ -]+)/).map((x, i) => i % 2 ? x : plagatSlovoPad(x, zena, cz, priezvisko)).join('');
+function plagatPredvolenyText(p) {
+  if (!p) return '';
+  const zena = p.gender === 'F', krstne = p.firstName || '', priezvisko = p.lastName || p.birthName || '';
+  if (currentLang === 'en') return `The Family Tree of ${krstne} ${priezvisko}`.trim();
+  if (currentLang === 'de') return `Stammbaum der Familie von ${krstne} ${priezvisko}`.trim();
+  const cz = currentLang === 'cs';
+  return `${cz ? 'Rodokmen' : 'Rodokmeň'} rodiny ${plagatPad(krstne, zena, cz, false)} ${plagatPad(priezvisko, zena, cz, true)}`.replace(/\s+/g, ' ').trim();
+}
+function plagatPopisky() {
+  const b = document.getElementById('plagatText'); if (b) b.textContent = plagatT('btn');
+  const n = document.getElementById('plagatNapis');
+  if (n && n.dataset.osoba !== `${FAN.rootId}|${currentLang}`) { n.dataset.osoba = `${FAN.rootId}|${currentLang}`; n.value = plagatPredvolenyText(treeData.persons[FAN.rootId]); }
+  document.querySelectorAll('#plagatGens option').forEach(o => { o.textContent = `${o.value} ${plagatT('gens')} – ${+o.value > 7 ? 'A0' : 'A1'}`; });
+}
+function plagatObrazok(url) {
+  return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('img')); i.src = url; });
+}
+// Vykreslí len predkov v secesných farbách do samostatného SVG; náhľad na obrazovke potom obnoví.
+function plagatGraf(gens, sirkaNaPx, pismaCss) {
+  const povodne = FAN.gens, povodneFont = FAN_FONT;
+  FAN_FONT = "'Philosopher', Candara, Optima, 'Trebuchet MS', 'Segoe UI', sans-serif";   // náhrady pre offline
+  FAN.gens = gens; FAN.plagat = true;
+  try {
+    fanRender(false);
+    d3.selectAll('#fanZoom .fan-seg path').attr('fill', d => PLAGAT_FARBY[(d.gen - 1) % PLAGAT_FARBY.length]).attr('stroke', '#a8854a').attr('stroke-width', 1.6);
+    d3.select('#fanZoom .fan-root circle').attr('fill', '#f3e3b6').attr('stroke', '#a8854a').attr('stroke-width', 4);
+    d3.selectAll('#fanZoom text').attr('fill', PLAGAT_FARBA);
+    const R = FAN.extent, okraj = 6;
+    const vb = { x: -R - okraj, y: -R - okraj, w: 2 * (R + okraj), h: R + FAN.r0 + 2 * okraj };
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    const k = sirkaNaPx / R;
+    svg.setAttribute('xmlns', NS);
+    svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+    svg.setAttribute('width', Math.round(vb.w * k)); svg.setAttribute('height', Math.round(vb.h * k));
+    const obsah = document.getElementById('fanZoom').cloneNode(true); obsah.removeAttribute('transform');
+    const styl = document.createElementNS(NS, 'style'); styl.textContent = pismaCss;
+    svg.appendChild(styl); svg.appendChild(obsah);
+    svg.setAttribute('font-family', FAN_FONT);
+    obsah.querySelectorAll('text').forEach(e => e.setAttribute('font-family', FAN_FONT));
+    return { xml: new XMLSerializer().serializeToString(svg), vb, k };
+  } finally {
+    FAN.gens = povodne; FAN.plagat = false; FAN_FONT = povodneFont; fanRender(true);
+  }
+}
+// Vnútorné dva prstence plagátu: meno aj celé dátumy, pridlhý riadok sa zmenší (nič sa neskracuje).
+function plagatVnutorne(p) {
+  const ctx = plagatVnutorne.ctx || (plagatVnutorne.ctx = document.createElement('canvas').getContext('2d'));
+  const rodne = { sk: 'rod.', cs: 'roz.', en: 'née', de: 'geb.' }[currentLang] || 'rod.';
+  return [[fanName(p), 14, true], [p.birthName && p.birthName !== p.lastName ? `${rodne} ${p.birthName}` : '', 11, false],
+    [p.birthDate ? '* ' + p.birthDate : '', 11, false], [p.deathDate ? '† ' + p.deathDate : '', 11, false]]
+    .filter(r => r[0]).map(([t, fs, bold]) => {
+      ctx.font = `${bold ? 'bold ' : ''}100px ${FAN_FONT}`;
+      const sirka = ctx.measureText(t).width / 100 * fs;
+      return { t, fs: Math.min(fs, fs * (FAN.ringW - 14) / Math.max(1, sirka)), bold, fill: '#3b2a17' };
+    });
+}
+async function saveFanPoster() {
+  if (!guardWrite()) return;
+  if (!window.jspdf || !window.jspdf.jsPDF) { showToast(t('fanNoPdf'), 'error'); return; }
+  const root = treeData.persons[FAN.rootId]; if (!root) return;
+  plagatPopisky();
+  const napisText = document.getElementById('plagatNapis').value.trim() || plagatPredvolenyText(root);
+  const gens = +document.getElementById('plagatGens').value || 7;
+  if (gens > 7 && !confirm(plagatT('small'))) return;
+  document.getElementById('fanChartMenu').classList.add('hidden');
+  loaderZaciatok(plagatT('prep'));
+  let ramUrl = null, grafUrl = null;
+  try {
+    const res = await fetch(PLAGAT_RAM_URL, { cache: 'force-cache' }).catch(() => null);
+    if (!res || !res.ok) throw new Error(plagatT('noFrame'));
+    ramUrl = URL.createObjectURL(await res.blob());
+    const ram = await plagatObrazok(ramUrl).catch(() => { throw new Error(plagatT('noFrame')); });
+
+    const format = gens > 7 ? 'a0' : 'a1';
+    const [mmW, mmH] = format === 'a0' ? [1189, 841] : [841, 594];
+    // 200 dpi (A1) / 150 dpi (A0); mobilné prehliadače majú limit plochy plátna
+    const mobil = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+    let pxW = Math.round(mmW / 25.4 * (format === 'a0' ? 150 : 200));
+    if (mobil) pxW = Math.min(pxW, Math.floor(Math.sqrt(16e6 * mmW / mmH)));
+    const pxH = Math.round(pxW * ram.naturalHeight / ram.naturalWidth);   // pomer strán rámu sa nedeformuje
+    const cv = document.createElement('canvas'); cv.width = pxW; cv.height = pxH;
+    const ctx = cv.getContext('2d'); if (!ctx) throw new Error(plagatT('mem'));
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(ram, 0, 0, pxW, pxH);
+
+    const P = PLAGAT_PLOCHA;
+    // bez internetu sa použijú podobné písma zo zariadenia
+    let nahradne = false;
+    const pisma = await plagatPisma().catch(() => { nahradne = true; return ''; });
+    const napisPismo = nahradne ? "'Trajan Pro', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif" : 'Cinzel, serif';
+    const graf = plagatGraf(gens, pxW * P.r, pisma);
+    grafUrl = URL.createObjectURL(new Blob([graf.xml], { type: 'image/svg+xml;charset=utf-8' }));
+    const g = await plagatObrazok(grafUrl);
+    ctx.drawImage(g, pxW * P.cx + graf.vb.x * graf.k, pxH * P.cy + graf.vb.y * graf.k, graf.vb.w * graf.k, graf.vb.h * graf.k);
+
+    // Text v rámčeku dole: jeden alebo dva riadky, podľa toho, čo dá väčšie písmo
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = PLAGAT_FARBA;
+    // Cinzel má len veľké tvary, preto sa náhradné písmo vypíše veľkými písmenami
+    const napis = nahradne ? napisText.toLocaleUpperCase(currentLang) : napisText;
+    const slova = napis.split(/\s+/);
+    const sirka = pxW * P.textW, vyska = pxH * P.textH;
+    const moznosti = [[napis]];
+    for (let i = 1; i < slova.length; i++) moznosti.push([slova.slice(0, i).join(' '), slova.slice(i).join(' ')]);
+    let naj = null;
+    for (const riadky of moznosti) {
+      ctx.font = `700 100px ${napisPismo}`;
+      const w = Math.max(...riadky.map(r => ctx.measureText(r).width));
+      const fs = Math.min(100 * sirka / w, vyska / (riadky.length * 1.18));
+      if (!naj || fs > naj.fs) naj = { riadky, fs };
+    }
+    ctx.font = `700 ${naj.fs}px ${napisPismo}`;
+    naj.riadky.forEach((r, i) => ctx.fillText(r, pxW * P.cx, pxH * P.textY + (i - (naj.riadky.length - 1) / 2) * naj.fs * 1.18));
+
+    const data = cv.toDataURL('image/jpeg', 0.92);
+    if (data.length < 1000) throw new Error(plagatT('mem'));
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format, compress: true });
+    // papier sa vyplní farbou okraja rámu, rám sa vloží do stredu
+    const sw = pdf.internal.pageSize.getWidth(), sh = pdf.internal.pageSize.getHeight();
+    const roh = ctx.getImageData(4, 4, 1, 1).data;
+    pdf.setFillColor(roh[0], roh[1], roh[2]); pdf.rect(0, 0, sw, sh, 'F');
+    const iw = Math.min(sw, sh * pxW / pxH), ih = iw * pxH / pxW;
+    pdf.addImage(data, 'JPEG', (sw - iw) / 2, (sh - ih) / 2, iw, ih);
+    pdf.save(`plagat-${format.toUpperCase()}.pdf`);
+    cv.width = cv.height = 1;
+    showToast(t('msgPdfOk') + (nahradne ? ' ' + plagatT('offline') : ''), 'success');
+  } catch (err) { showToast(t('msgPdfErr') + ' ' + err.message, 'error'); }
+  finally { if (ramUrl) URL.revokeObjectURL(ramUrl); if (grafUrl) URL.revokeObjectURL(grafUrl); loaderKoniec(); }
 }
 
 async function saveFanChartPdf() {
@@ -6415,6 +6620,15 @@ applyTheme();
         <button onclick="saveFanChartPdf()" class="needs-export w-full text-left px-3 py-2 rounded-lg hover:bg-[#d2b48c] text-[#4a3420] text-sm font-semibold flex items-center gap-3">
           <i class="ph-bold ph-file-pdf text-lg"></i> <span data-i18n="fanSavePdf">Uložiť PDF</span>
         </button>
+        <div class="needs-export rounded-lg border border-[#c9a96e] p-1.5 space-y-1">
+          <button onclick="saveFanPoster()" class="w-full text-left px-1.5 py-1.5 rounded-lg hover:bg-[#d2b48c] text-[#4a3420] text-sm font-semibold flex items-center gap-3">
+            <i class="ph-bold ph-image text-lg"></i> <span id="plagatText">Plagát na tlač (PDF)</span>
+          </button>
+          <input id="plagatNapis" type="text" maxlength="90" title="Text v rámčeku" class="w-full text-xs p-1.5 rounded-lg bg-[#f5e6c8] border border-[#c9a96e] text-[#4a3420]">
+          <select id="plagatGens" class="w-full text-xs p-1.5 rounded-lg bg-[#f5e6c8] border border-[#c9a96e] text-[#4a3420]">
+            <option value="5">5</option><option value="6">6</option><option value="7" selected>7</option><option value="8">8</option><option value="9">9</option>
+          </select>
+        </div>
       </div>
     </div>
 
