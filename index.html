@@ -5907,7 +5907,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '29_12_2026_V41';
+const APP_VERSION = '30_12_2026_V42';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
@@ -6332,6 +6332,12 @@ async function plagatPisma() {
     return b.replace(/url\([^)]+\)/, `url(${data})`);
   }));
   if (!hotove.length) throw new Error('fonts');
+  for (const [subor, vaha] of [['RodokmenSerif-Regular.ttf', 400], ['RodokmenSerif-Bold.ttf', 700]]) {
+    const r = await fetch(subor, { cache: 'no-cache' }).catch(() => null);
+    if (!r || !r.ok) continue;
+    for (let i = hotove.length - 1; i >= 0; i--) if (/Philosopher/.test(hotove[i]) && new RegExp('font-weight:\\s*' + vaha).test(hotove[i])) hotove.splice(i, 1);
+    hotove.push(`@font-face{font-family:'Philosopher';font-weight:${vaha};src:url(${await knihaDataUrl(await r.blob())})}`);
+  }
   const styl = document.createElement('style'); styl.textContent = hotove.join(''); document.head.appendChild(styl);
   const vzorka = 'AaČčŇňŽžĽľŤťÁáÝýÔô';
   await Promise.all(['700 40px Cinzel', '400 40px Philosopher', '700 40px Philosopher'].map(f => document.fonts.load(f, vzorka)));
@@ -8511,90 +8517,253 @@ function vytvorPdfKnihu() {
 }
 
 // ---- hlavná funkcia: vytvorenie a stiahnutie PDF knihy pre vybrané rody ----
+// ===== PDF kniha: pozadia z obrázkov, rodiny (otec, matka, deti), skutočný text =====
+const KNIHA_POZADIA = { titul: 'book_first', obsah: 'book_page2', rodina: 'book_page1' };   // .jpeg alebo .jpg vedľa index.html
+const KNIHA_PISMA = [['Cinzel-Bold.ttf', 'Cinzel', 'bold'], ['RodokmenSerif-Regular.ttf', 'Serif', 'normal'], ['RodokmenSerif-Bold.ttf', 'Serif', 'bold'], ['RodokmenSerif-Italic.ttf', 'Serif', 'italic']];
+const KNIHA_I18N = {
+  sk:{title:'Rodokmeň',toc:'Obsah',father:'Otec',mother:'Matka',child:'Dieťa',children:'Deti',born:'Narodenie',bapt:'Krst',died:'Úmrtie',job:'Povolanie',married:'Sobáš',story:'príbeh',family:'vlastná rodina',parents:'rodičia',page:'na strane',more:'a ďalšie – pozri Obsah',EDUC_ZS:'Základná škola',EDUC_SS:'Stredná škola',EDUC_VS:'Vysoká škola',missing:'Chýba súbor vedľa index.html:'},
+  cs:{title:'Rodokmen',toc:'Obsah',father:'Otec',mother:'Matka',child:'Dítě',children:'Děti',born:'Narození',bapt:'Křest',died:'Úmrtí',job:'Povolání',married:'Sňatek',story:'příběh',family:'vlastní rodina',parents:'rodiče',page:'na straně',more:'a další – viz Obsah',EDUC_ZS:'Základní škola',EDUC_SS:'Střední škola',EDUC_VS:'Vysoká škola',missing:'Chybí soubor vedle index.html:'},
+  en:{title:'Family Tree',toc:'Contents',father:'Father',mother:'Mother',child:'Child',children:'Children',born:'Born',bapt:'Baptism',died:'Died',job:'Occupation',married:'Married',story:'story',family:'own family',parents:'parents',page:'on page',more:'and more – see Contents',EDUC_ZS:'Primary school',EDUC_SS:'Secondary school',EDUC_VS:'University',missing:'File missing next to index.html:'},
+  de:{title:'Stammbaum',toc:'Inhalt',father:'Vater',mother:'Mutter',child:'Kind',children:'Kinder',born:'Geburt',bapt:'Taufe',died:'Tod',job:'Beruf',married:'Heirat',story:'Lebensgeschichte',family:'eigene Familie',parents:'Eltern',page:'auf Seite',more:'und weitere – siehe Inhalt',EDUC_ZS:'Grundschule',EDUC_SS:'Höhere Schule',EDUC_VS:'Hochschule',missing:'Datei fehlt neben index.html:'}
+};
+const knihaT = k => (KNIHA_I18N[currentLang] || KNIHA_I18N.sk)[k];
+const KNIHA_FARBA = [94, 67, 16];
+async function knihaSubor(nazvy) {
+  for (const n of nazvy) {
+    let r = await fetch(n, { cache: 'no-cache' }).catch(() => null);
+    if (!r) r = await fetch(n, { cache: 'force-cache' }).catch(() => null);
+    if (r && r.ok) return r.blob();
+  }
+  throw new Error(`${knihaT('missing')} ${nazvy[0]}`);
+}
+const knihaDataUrl = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
+// Nadpis rodiny: slovenčina a čeština v 2. páde, angličtina a nemčina v základnom tvare.
+function knihaNazovRodiny(fam) {
+  const P = treeData.persons, h = P[fam.husbandId], w = P[fam.wifeId];
+  const cz = currentLang === 'cs', sklon = currentLang === 'sk' || cz;
+  const krstne = p => sklon ? plagatPad(p.firstName, p.gender === 'F', cz, false) : (p.firstName || '');
+  const priezvisko = p => sklon ? plagatPad(p.lastName || p.birthName, p.gender === 'F', cz, true) : (p.lastName || p.birthName || '');
+  let meno;
+  if (h && w) meno = `${krstne(h)} ${sklon ? 'a' : currentLang === 'de' ? 'und' : 'and'} ${krstne(w)} ${priezvisko(h)}`;
+  else { const p = h || w; meno = p ? `${krstne(p)} ${priezvisko(p)}` : '?'; }
+  meno = meno.replace(/\s+/g, ' ').trim();
+  if (currentLang === 'en') return `The family of ${meno}`;
+  if (currentLang === 'de') return `Familie ${meno}`;
+  return `Rodina ${meno}`;
+}
+const knihaMeno = p => [p.title, p.firstName, p.middleName, p.lastName || p.birthName].filter(Boolean).join(' ').trim() || '?';
+// Iba základné údaje: narodenie, krst, štúdiá, povolanie, úmrtie.
+function knihaUdaje(p) {
+  const out = [], spoj = (...c) => c.filter(Boolean).join(', ');
+  const pridaj = (l, v) => { if (v) out.push([l, v]); };
+  pridaj(knihaT('born'), spoj(p.birthDate, p.birthPlace, p.birthCountry));
+  (p.events || []).filter(e => e.type === 'BAPM').forEach(e => pridaj(knihaT('bapt'), spoj(e.date, e.place)));
+  (p.events || []).filter(e => /^EDUC/.test(e.type || '')).forEach(e => pridaj(knihaT(e.type) || e.type, spoj(e.date, e.place)));
+  (p.occupations || []).forEach(o => pridaj(knihaT('job'), spoj(o.title, o.city, [o.dateFrom, o.dateTo].filter(Boolean).join('–'))));
+  pridaj(knihaT('died'), spoj(p.deathDate, p.deathPlace));
+  return out;
+}
+// Príbeh (HTML) → odseky zložené z úsekov { t, s: normal | bold | italic }
+function knihaPribeh(p) {
+  if (!p.story || !storyPlain(p.story)) return [];
+  const koren = document.createElement('div'); koren.innerHTML = renderStoryHtml(p.story);
+  const odseky = [[]];
+  const novy = () => { if (odseky[odseky.length - 1].length) odseky.push([]); };
+  const chod = (n, styl) => {
+    if (n.nodeType === 3) { if (n.textContent) odseky[odseky.length - 1].push({ t: n.textContent.replace(/\u00a0/g, ' '), s: styl }); return; }
+    const tag = n.nodeName;
+    if (tag === 'BR') { novy(); return; }
+    const s = /^(B|STRONG)$/.test(tag) ? 'bold' : (/^(I|EM)$/.test(tag) && styl !== 'bold') ? 'italic' : styl;
+    const blok = /^(P|DIV|LI|UL|OL|H\d)$/.test(tag);
+    if (blok) novy();
+    if (tag === 'LI') odseky[odseky.length - 1].push({ t: '• ', s });
+    n.childNodes.forEach(c => chod(c, s));
+    if (blok) novy();
+  };
+  chod(koren, 'normal');
+  return odseky.filter(o => o.some(u => u.t.trim()));
+}
+async function knihaFoto(p) {
+  const main = (p.photos || []).find(f => f.isMain) || (p.photos || [])[0];
+  if (!main) return null;
+  try {
+    const data = await ensureMediaFileData(main); if (!data) return null;
+    const img = await pdfBookLoadImage(data); if (!img) return null;
+    const k = Math.min(1, 700 / Math.max(img.width, img.height));
+    const cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+    const c = cv.getContext('2d'); c.fillStyle = '#fbf5e3'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(img, 0, 0, cv.width, cv.height);
+    return { data: cv.toDataURL('image/jpeg', 0.9), w: cv.width, h: cv.height };
+  } catch (e) { return null; }
+}
 async function generujPdfKnihu(vybraneRodySet = null) {
   PDF_BOOK_SELECTED_RODY = vybraneRodySet;
   loaderZaciatok(t('pdfBookGenerating'));
   try {
-    if (!window.jspdf || !window.jspdf.jsPDF) { showToast(t('fanNoPdf') || 'PDF knižnica nie je načítaná.', 'error'); return; }
+    if (!window.jspdf || !window.jspdf.jsPDF) { showToast(t('fanNoPdf'), 'error'); return; }
     if (!Object.keys(treeData.persons || {}).length) { showToast(t('bkpNoTree'), 'error'); return; }
-    showToast(t('pdfBookGenerating'), 'info');
-
-    // načítanie secesného fontu Cormorant (plná slovenská diakritika)
-    try {
-      if (document.fonts && document.fonts.load) {
-        await Promise.all([
-          '400 12pt Cormorant', 'italic 400 12pt Cormorant',
-          '600 12pt Cormorant', 'italic 600 12pt Cormorant',
-        ].map(f => document.fonts.load(f, 'Živý príbeh ľúbostný čeština ťžď')));
-        await document.fonts.ready;
-      }
-    } catch (e) {}
-
-    const frameCv = await pdfBookSvgToCanvas(PDF_BOOK_FRAME_SVG, PDF_BOOK.W, PDF_BOOK.H);
-    const dividerCv = await pdfBookSvgToCanvas(PDF_BOOK_DIVIDER_SVG, 300, 60);
-
-    // tri priechody layoutu – aby odkazy „rodina rodičov na strane X“ mali správne čísla
-    let L = pdfBookLayout(new Map());
-    L = pdfBookLayout(L.famPages);
-    const famPages = L.famPages;
-    L = pdfBookLayout(famPages);
-
-    // prednačítanie hlavných fotografií
-    const imgs = new Map();
-    const promises = [];
-    L.pages.forEach(pg => pg.items.forEach(it => {
-      if (it.kind === 'person') {
-        const p = it.p;
-        const main = (p.photos || []).find(ph => ph.isMain) || (p.photos || [])[0];
-        if (main && !imgs.has(p.id)) {
-          promises.push((async () => {
-            const imageData = await ensureMediaFileData(main);
-            if (imageData) imgs.set(p.id, await pdfBookLoadImage(imageData));
-          })());
-        }
-      }
-    }));
-    await Promise.all(promises);
-
-    // obsah: rodiny zoradené presne ako v knihe, rozdelené na strany obsahu
-    const toc = [];
-    pdfBookRodinyZoznam().forEach(rec => {
-      const pg = famPages.get(rec.fam.id);
-      if (pg) toc.push({ nazov: rec.nazov, page: pg });
-    });
-    const tocPages = pdfBookSplitToc(toc);
-
+    const P = treeData.persons;
+    const pozadia = {};
+    for (const [k, n] of Object.entries(KNIHA_POZADIA)) pozadia[k] = await knihaDataUrl(await knihaSubor([`${n}.jpeg`, `${n}.jpg`]));
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4', compress: true });
-
-    const renderPage = async (pg) => {
-      const cv = document.createElement('canvas');
-      cv.width = PDF_BOOK.W * PDF_BOOK.SC; cv.height = PDF_BOOK.H * PDF_BOOK.SC;
-      pdfBookDrawPage(pg, cv, imgs, frameCv, dividerCv);
-      const idx = pg.num - 1;
-      if (idx > 0) pdf.addPage();
-      pdf.setPage(idx + 1);
-      pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, PDF_BOOK.W, PDF_BOOK.H, undefined, 'FAST');
-    };
-
-    // titulná strana (strana 1) + prípadné ďalšie strany obsahu (strana 2+)
-    for (let i = 0; i < tocPages.length; i++) {
-      await renderPage({ num: i + 1, isTitle: true, isTocFirst: i === 0, toc: tocPages[i] });
+    for (const [subor, rod, styl] of KNIHA_PISMA) {
+      const b64 = (await knihaDataUrl(await knihaSubor([subor]))).split(',')[1];
+      pdf.addFileToVFS(subor, b64); pdf.addFont(subor, rod, styl);
     }
-    // strany rodín
-    for (const pg of L.pages) await renderPage(pg);
+    const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight();
+    const BH = W * 4 / 3, BY = (H - BH) / 2;                       // pozadie 3 : 4 bez deformácie
+    const X = px => px * W / 1728, Y = px => BY + px * BH / 2304;  // súradnice v obrázku pozadia
+    const pismo = (rod, styl, v) => { pdf.setFont(rod, styl); pdf.setFontSize(v); pdf.setTextColor(...KNIHA_FARBA); };
+    const sirka = (text, rod, styl, v) => { pdf.setFont(rod, styl); pdf.setFontSize(v); return pdf.getTextWidth(text); };
+    const zalom = (text, rod, styl, v, w) => { pdf.setFont(rod, styl); pdf.setFontSize(v); return pdf.splitTextToSize(String(text), w); };
 
-    // záložky (bookmarks) – obsah + každá rodina
-    try {
-      if (pdf.outline && pdf.outline.add) {
-        pdf.outline.add(null, t('pdfBookTitle'), { pageNumber: 1 });
-        toc.forEach(r => { pdf.outline.add(null, r.nazov, { pageNumber: r.page }); });
+    const rodiny = pdfBookRodinyZoznam().map(r => ({ fam: r.fam, nazov: knihaNazovRodiny(r.fam) }));
+    // Príbeh patrí do prvej rodiny, kde je osoba otcom alebo matkou; inak (nemá vlastnú) k nej ako dieťaťu.
+    const vlastna = new Map(), rodicia = new Map();
+    rodiny.forEach((r, i) => {
+      [r.fam.husbandId, r.fam.wifeId].forEach(id => { if (P[id] && !vlastna.has(id)) vlastna.set(id, i); });
+      (r.fam.children || []).forEach(id => { if (P[id] && !rodicia.has(id)) rodicia.set(id, i); });
+    });
+    const fotky = new Map();
+    const osoby = new Set(); rodiny.forEach(r => [r.fam.husbandId, r.fam.wifeId, ...(r.fam.children || [])].forEach(id => { if (P[id]) osoby.add(id); }));
+    for (const id of osoby) fotky.set(id, await knihaFoto(P[id]));
+
+    // ---- rozloženie strán rodín: každá strana je zoznam príkazov, čísla strán sa doplnia pri kreslení
+    const LAVY = X(255), PRAVY = X(1470), HORE = Y(345), DOLE = Y(1960);
+    const FOTO_W = 92, FOTO_H = 116, TEXT_X = LAVY + FOTO_W + 14, TEXT_W = PRAVY - TEXT_X;
+    const strany = [], zaciatky = [];
+    let ops, y;
+    const novaStrana = () => { ops = []; strany.push(ops); y = HORE; };
+    const miesto = h => { if (y + h > DOLE) novaStrana(); };
+    const text = (t, x, rod, styl, v, extra = {}) => ops.push({ t, x, y, rod, styl, v, ...extra });
+    function osoba(p, rola, jeDieta, index) {
+      const meno = zalom(knihaMeno(p) + (p.birthName && p.birthName !== p.lastName ? ` (${p.birthName})` : ''), 'Cinzel', 'bold', 11.5, TEXT_W);
+      const udaje = [];
+      knihaUdaje(p).forEach(([l, v]) => {
+        const lw = sirka(l + ': ', 'Serif', 'bold', 10);
+        zalom(v, 'Serif', 'normal', 10, TEXT_W - lw).forEach((riadok, i) => udaje.push({ l: i ? '' : l + ':', lw, riadok }));
+      });
+      const odkazy = [];
+      const maPribeh = knihaPribeh(p).length > 0;
+      if (jeDieta && vlastna.has(p.id)) odkazy.push({ popis: maPribeh ? `${knihaT('story')}, ${knihaT('family')}` : knihaT('family'), cil: vlastna.get(p.id) });
+      if (!jeDieta && rodicia.has(p.id)) odkazy.push({ popis: knihaT('parents'), cil: rodicia.get(p.id) });
+      // príbeh: pri rodičovi iba v jeho prvej rodine, pri dieťati iba ak vlastnú rodinu nemá
+      const tlacPribeh = maPribeh && (jeDieta ? !vlastna.has(p.id) && rodicia.get(p.id) === index : vlastna.get(p.id) === index);
+      if (!jeDieta && maPribeh && !tlacPribeh) odkazy.push({ popis: knihaT('story'), cil: vlastna.get(p.id) });
+      const hlavicka = 13 + meno.length * 14;
+      const vyska = Math.max(FOTO_H, hlavicka + (udaje.length + odkazy.length) * 13) + 10;
+      miesto(Math.min(vyska, DOLE - HORE));
+      const vrch = y;
+      const foto = fotky.get(p.id);
+      if (foto) { const k = Math.min(FOTO_W / foto.w, FOTO_H / foto.h); ops.push({ foto, id: p.id, x: LAVY + (FOTO_W - foto.w * k) / 2, y: vrch + 2, w: foto.w * k, h: foto.h * k }); }
+      y += 9; text(rola, TEXT_X, 'Serif', 'italic', 9.5); y += 4;
+      meno.forEach(m => { y += 13; text(m, TEXT_X, 'Cinzel', 'bold', 11.5); y += 1; });
+      udaje.forEach(u => { miesto(13); y += 13; if (u.l) text(u.l, TEXT_X, 'Serif', 'bold', 10); text(u.riadok, TEXT_X + u.lw, 'Serif', 'normal', 10); });
+      odkazy.forEach(o => { miesto(13); y += 13; text(o.popis, TEXT_X, 'Serif', 'italic', 9.5, { odkaz: o.cil }); });
+      y = Math.max(y, ops.length && y >= vrch ? vrch + FOTO_H : y) + 10;
+      if (tlacPribeh) pribeh(p);
+    }
+    function pribeh(p) {
+      const V = 10.5, RIADOK = 14, w = PRAVY - LAVY;
+      knihaPribeh(p).forEach(odsek => {
+        const slova = [];
+        odsek.forEach(u => u.t.split(/(\s+)/).forEach(t => { if (t) slova.push({ t: /^\s+$/.test(t) ? ' ' : t, s: u.s }); }));
+        let riadok = [], sir = 0;
+        const vypis = () => {
+          if (!riadok.length) return;
+          miesto(RIADOK); y += RIADOK; let x = LAVY;
+          riadok.forEach(u => { text(u.t, x, 'Serif', u.s, V); x += u.w; });
+          riadok = []; sir = 0;
+        };
+        slova.forEach(u => {
+          u.w = sirka(u.t, 'Serif', u.s, V);
+          if (sir + u.w > w && u.t !== ' ') vypis();
+          if (!riadok.length && u.t === ' ') return;
+          riadok.push(u); sir += u.w;
+        });
+        vypis(); y += 4;
+      });
+      y += 8;
+    }
+    rodiny.forEach((r, i) => {
+      novaStrana(); zaciatky[i] = strany.length - 1;
+      zalom(r.nazov, 'Cinzel', 'bold', 17, PRAVY - LAVY).forEach(l => { y += 20; text(l, W / 2, 'Cinzel', 'bold', 17, { stred: true }); });
+      if (r.fam.marrDate) { y += 15; text(`${knihaT('married')}: ${r.fam.marrDate}`, W / 2, 'Serif', 'italic', 11, { stred: true }); }
+      y += 18;
+      if (P[r.fam.husbandId]) osoba(P[r.fam.husbandId], knihaT('father'), false, i);
+      if (P[r.fam.wifeId]) osoba(P[r.fam.wifeId], knihaT('mother'), false, i);
+      const deti = (r.fam.children || []).map(id => P[id]).filter(Boolean).sort((a, b) => pdfBookRokHodnota(a) - pdfBookRokHodnota(b));
+      if (deti.length) {
+        miesto(30 + FOTO_H); y += 16; text(knihaT('children'), W / 2, 'Cinzel', 'bold', 13, { stred: true }); y += 12;
+        deti.forEach(d => osoba(d, knihaT('child'), true, i));
       }
-    } catch (e) {}
+    });
 
-    // uloženie: stiahnutie .pdf na lokálny disk
-    pdf.save('Rodokmen-rodiny-Sklencar.pdf');
-    showToast(t('pdfBookSaved').replace('{X}', L.pageNum), 'success');
+    // ---- obsah a čísla strán
+    const OX = X(300), OP = X(1445), OHORE = Y(440), ODOLE = Y(1950), ORIADOK = 17;
+    const obsah = [[]];
+    let oy = OHORE + 30;
+    rodiny.forEach((r, i) => {
+      const riadky = zalom(r.nazov, 'Serif', 'normal', 11.5, OP - OX - 40);
+      if (oy + riadky.length * ORIADOK > ODOLE) { obsah.push([]); oy = OHORE; }
+      obsah[obsah.length - 1].push({ i, riadky, y: oy + ORIADOK }); oy += riadky.length * ORIADOK;
+    });
+    const prva = 1 + obsah.length;                       // počet strán pred prvou rodinou
+    const spolu = prva + strany.length;
+    const cisloRodiny = i => prva + zaciatky[i] + 1;
+    const pozadie = k => pdf.addImage(pozadia[k], 'JPEG', 0, BY, W, BH, 'pozadie-' + k, 'FAST');
+    const podklad = () => { pdf.setFillColor(248, 241, 222); pdf.rect(0, 0, W, H, 'F'); };
+    const cisloStrany = n => { pismo('Serif', 'bold', 10); pdf.text(`${n}/${spolu}`, X(864), Y(2155), { align: 'center', baseline: 'middle' }); };
+
+    // titulná strana
+    podklad(); pozadie('titul');
+    pismo('Cinzel', 'bold', 36); pdf.text(knihaT('title').toUpperCase(), W / 2, Y(545), { align: 'center' });
+    const stlpce = rodiny.length > 22 ? 2 : 1, naStlpec = 24;
+    const zobraz = rodiny.length > naStlpec * stlpce ? naStlpec * stlpce - 1 : rodiny.length;
+    const naKazdy = Math.ceil((zobraz + (zobraz < rodiny.length ? 1 : 0)) / stlpce);
+    const oblast = stlpce === 2 ? X(1060) : X(900), sw = oblast / stlpce;
+    const polozky = rodiny.slice(0, zobraz).map(r => r.nazov).concat(zobraz < rodiny.length ? [knihaT('more')] : []);
+    polozky.forEach((nazov, n) => {
+      const x = W / 2 - oblast / 2 + sw * Math.floor(n / naKazdy) + sw / 2, yy = Y(665) + (n % naKazdy) * 15.5;
+      let v = stlpce === 2 ? 10.5 : 12.5; const s = sirka(nazov, 'Serif', 'normal', v); if (s > sw - 6) v *= (sw - 6) / s;
+      pismo('Serif', 'normal', v); pdf.text(nazov, x, yy, { align: 'center' });
+    });
+    // obsah
+    obsah.forEach((polozkyStrany, s) => {
+      pdf.addPage(); podklad(); pozadie('obsah');
+      if (!s) { pismo('Cinzel', 'bold', 22); pdf.text(knihaT('toc'), W / 2, OHORE, { align: 'center' }); }
+      polozkyStrany.forEach(o => {
+        const cislo = String(cisloRodiny(o.i));
+        pismo('Serif', 'normal', 11.5);
+        o.riadky.forEach((l, n) => pdf.text(l, OX, o.y + n * ORIADOK));
+        const posl = o.y + (o.riadky.length - 1) * ORIADOK;
+        const od = OX + pdf.getTextWidth(o.riadky[o.riadky.length - 1]) + 5, doX = OP - pdf.getTextWidth(cislo) - 5;
+        if (doX > od) { pdf.setDrawColor(150, 125, 80); pdf.setLineWidth(0.5); pdf.setLineDashPattern([0.6, 2.4], 0); pdf.line(od, posl, doX, posl); pdf.setLineDashPattern([], 0); }
+        pdf.text(cislo, OP, posl, { align: 'right' });
+        pdf.link(OX, o.y - 11, OP - OX, o.riadky.length * ORIADOK, { pageNumber: cisloRodiny(o.i) });
+      });
+      cisloStrany(2 + s);
+    });
+    // rodiny
+    strany.forEach((prikazy, s) => {
+      pdf.addPage(); podklad(); pozadie('rodina');
+      prikazy.forEach(o => {
+        if (o.foto) { pdf.addImage(o.foto.data, 'JPEG', o.x, o.y, o.w, o.h, 'foto-' + o.id, 'FAST'); return; }
+        pismo(o.rod, o.styl, o.v);
+        if (o.odkaz !== undefined) {
+          const veta = `${o.t} ${knihaT('page')} ${cisloRodiny(o.odkaz)}`;
+          pdf.text(veta, o.x, o.y); pdf.link(o.x, o.y - 10, pdf.getTextWidth(veta), 13, { pageNumber: cisloRodiny(o.odkaz) });
+        } else pdf.text(o.t, o.x, o.y, o.stred ? { align: 'center' } : undefined);
+      });
+      cisloStrany(prva + s + 1);
+    });
+    // záložky ako hex UTF-16: v obyčajnom texte by sa písmeno č pokazilo (jeho bajt 0x0D PDF číta ako koniec riadka)
+    pdf.outline.makeString = x => '<FEFF' + Array.from(String(x), c => c.charCodeAt(0).toString(16).padStart(4, '0')).join('').toUpperCase() + '>';
+    pdf.outline.add(null, knihaT('title'), { pageNumber: 1 });
+    pdf.outline.add(null, knihaT('toc'), { pageNumber: 2 });
+    rodiny.forEach((r, i) => pdf.outline.add(null, r.nazov, { pageNumber: cisloRodiny(i) }));
+    pdf.save('Rodokmen.pdf');
+    showToast(t('pdfBookSaved').replace('{X}', spolu), 'success');
   } catch (err) {
     console.error(err);
     showToast(t('pdfBookFail') + ' ' + (err && err.message ? err.message : ''), 'error');
@@ -8603,6 +8772,7 @@ async function generujPdfKnihu(vybraneRodySet = null) {
     loaderKoniec();
   }
 }
+
 
 
 // ============================================================
