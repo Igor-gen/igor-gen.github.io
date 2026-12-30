@@ -92,6 +92,18 @@ jobs:
       - name: Copy book_page2.jpeg to site
         run: cp book_page2.jpeg site/book_page2.jpeg
 
+      - name: Copy Cinzel-Bold.ttf to site
+        run: cp Cinzel-Bold.ttf site/Cinzel-Bold.ttf
+
+      - name: Copy RodokmenSerif-Bold.ttf to site
+        run: cp RodokmenSerif-Bold.ttf site/RodokmenSerif-Bold.ttf
+
+      - name: Copy RodokmenSerif-Italic.ttf to site
+        run: cp RodokmenSerif-Italic.ttf site/RodokmenSerif-Italic.ttf
+
+      - name: Copy RodokmenSerif-Regular.ttf to site
+        run: cp RodokmenSerif-Regular.ttf site/RodokmenSerif-Regular.ttf
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v4
