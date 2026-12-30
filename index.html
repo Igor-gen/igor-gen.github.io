@@ -5907,7 +5907,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '29_12_2026_V39';
+const APP_VERSION = '29_12_2026_V41';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
@@ -6302,7 +6302,7 @@ function fanSetGens(v) {
 }
 
 // ===== Secesný plagát vejárového grafu (tlač) =====
-const PLAGAT_RAM_SUBORY = ['plagat-ram.jpg', 'plagat-ram.png', 'plagat-ram.svg', 'plagat-ram.jpeg'];   // v tom istom priečinku ako index.html; berie sa prvý, ktorý existuje
+const PLAGAT_RAM_SUBORY = ['plagat-ram.jpg', 'plagat-ram.webp', 'plagat-ram.png', 'plagat-ram.svg', 'plagat-ram.jpeg'];   // v tom istom priečinku ako index.html; berie sa prvý, ktorý existuje
 const PLAGAT_I18N = {
   sk:{offline:'Použité náhradné písma (bez internetu).',btn:'Plagát na tlač (PDF)',gens:'generácií',title:'Rodokmeň',sub:'predkovia',prep:'Pripravujem plagát…',noFrame:'Nepodarilo sa načítať rám plagátu (plagat-ram.jpg / .png / .svg).',small:'Pri 8 a 9 generáciách je vonkajšie písmo veľmi drobné aj na A0. Pokračovať?',mem:'Zariadenie nezvládlo takto veľký obrázok. Skús to na počítači.'},
   cs:{offline:'Použita náhradní písma (bez internetu).',btn:'Plakát k tisku (PDF)',gens:'generací',title:'Rodokmen',sub:'předkové',prep:'Připravuji plakát…',noFrame:'Nepodařilo se načíst rám plakátu (plagat-ram.jpg / .png / .svg).',small:'Při 8 a 9 generacích je vnější písmo velmi drobné i na A0. Pokračovat?',mem:'Zařízení takto velký obrázek nezvládlo. Zkus to na počítači.'},
@@ -6311,7 +6311,10 @@ const PLAGAT_I18N = {
 };
 const plagatT = k => (PLAGAT_I18N[currentLang] || PLAGAT_I18N.sk)[k];
 // Kde v ráme leží graf (podiely šírky a výšky obrázka): stred polkruhu, polomer a riadky nadpisu medzi postavami
-const PLAGAT_PLOCHA = { cx: 0.5, cy: 0.712, r: 0.372, textY: 0.928, textW: 0.185, textH: 0.072 };
+// rám formátu A (4677 × 3307) a širší rám 16 : 9
+const PLAGAT_PLOCHA_A = { cx: 0.5, cy: 0.662, r: 0.415, textY: 0.930, textW: 0.182, textH: 0.070 };
+const PLAGAT_PLOCHA_SIROKA = { cx: 0.5, cy: 0.712, r: 0.372, textY: 0.928, textW: 0.185, textH: 0.072 };
+const PLAGAT_PAPIER = { a2: [594, 420, 200], a1: [841, 594, 200], a0: [1189, 841, 150] };   // šírka, výška v mm, dpi
 const PLAGAT_FARBA = '#5e4310';   // tmavá zlatohnedá
 const PLAGAT_FONTY = 'https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Philosopher:wght@400;700&display=swap';
 const PLAGAT_FARBY = ['#e9d7a8', '#cfd8b6', '#e8cdbd', '#efe0b4', '#dfe3c8', '#eed9cd', '#f2e8c9', '#e4e7d3', '#f1e2d8', '#f5eeda'];
@@ -6381,7 +6384,7 @@ function plagatPopisky() {
   const b = document.getElementById('plagatText'); if (b) b.textContent = plagatT('btn');
   const n = document.getElementById('plagatNapis');
   if (n && n.dataset.osoba !== `${FAN.rootId}|${currentLang}`) { n.dataset.osoba = `${FAN.rootId}|${currentLang}`; n.value = plagatPredvolenyText(treeData.persons[FAN.rootId]); }
-  document.querySelectorAll('#plagatGens option').forEach(o => { o.textContent = `${o.value} ${plagatT('gens')} – ${+o.value > 7 ? 'A0' : 'A1'}`; });
+  document.querySelectorAll('#plagatGens option').forEach(o => { o.textContent = `${o.value} ${plagatT('gens')}`; });
 }
 function plagatObrazok(url) {
   return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('img')); i.src = url; });
@@ -6442,6 +6445,13 @@ function plagatVnutorne(p) {
       return { t, fs: Math.min(fs, fs * (FAN.ringW - 14) / Math.max(1, sirka)), bold, fill: '#3b2a17' };
     });
 }
+// Stručný odtlačok výrezu plátna, podľa ktorého sa overí, že sa na ňom naozaj niečo nakreslilo.
+function plagatVzorka(ctx, x, y, velkost) {
+  const n = Math.max(8, Math.round(velkost));
+  const d = ctx.getImageData(Math.round(x - n / 2), Math.round(y - n / 2), n, n).data;
+  let h = 0; for (let i = 0; i < d.length; i += 4) h = (h * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) | 0;
+  return h;
+}
 async function saveFanPoster() {
   if (!guardWrite()) return;
   if (!window.jspdf || !window.jspdf.jsPDF) { showToast(t('fanNoPdf'), 'error'); return; }
@@ -6457,28 +6467,34 @@ async function saveFanPoster() {
     const nacitany = await plagatRam();
     ramUrl = nacitany.url; const ram = nacitany.obr;
 
-    const format = gens > 7 ? 'a0' : 'a1';
-    const [mmW, mmH] = format === 'a0' ? [1189, 841] : [841, 594];
+    const format = document.getElementById('plagatFormat').value || 'a1';
+    const [mmW, mmH, dpi] = PLAGAT_PAPIER[format];
     // 200 dpi (A1) / 150 dpi (A0); mobilné prehliadače majú limit plochy plátna
     const mobil = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-    let pxW = Math.round(mmW / 25.4 * (format === 'a0' ? 150 : 200));
+    let pxW = Math.round(mmW / 25.4 * dpi);
     if (mobil) pxW = Math.min(pxW, Math.floor(Math.sqrt(16e6 * mmW / mmH)));
-    const pxH = Math.round(pxW * ram.naturalHeight / ram.naturalWidth);   // pomer strán rámu sa nedeformuje
-    const cv = document.createElement('canvas'); cv.width = pxW; cv.height = pxH;
-    const ctx = cv.getContext('2d'); if (!ctx) throw new Error(plagatT('mem'));
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(ram, 0, 0, pxW, pxH);
-
-    const P = PLAGAT_PLOCHA;
     // bez internetu sa použijú podobné písma zo zariadenia
     let nahradne = false;
     const pisma = await plagatPisma().catch(() => { nahradne = true; return ''; });
     const napisPismo = nahradne ? "'Trajan Pro', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif" : 'Cinzel, serif';
+    const zlozit = async (pxW) => {
+    const pxH = Math.round(pxW * ram.naturalHeight / ram.naturalWidth);   // pomer strán rámu sa nedeformuje
+    const cv = document.createElement('canvas'); cv.width = pxW; cv.height = pxH;
+    // softvérové plátno: veľké plátno na grafickej karte vie ďalšie kreslenie potichu zahodiť
+    const ctx = cv.getContext('2d', { willReadFrequently: true }); if (!ctx) throw new Error(plagatT('mem'));
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(ram, 0, 0, pxW, pxH);
+
+    const P = ram.naturalWidth / ram.naturalHeight > 1.6 ? PLAGAT_PLOCHA_SIROKA : PLAGAT_PLOCHA_A;
     const graf = plagatGraf(gens, pxW * P.r, pisma);
+    if (grafUrl) URL.revokeObjectURL(grafUrl);
     grafUrl = URL.createObjectURL(new Blob([graf.xml], { type: 'image/svg+xml;charset=utf-8' }));
     const g = await plagatObrazok(grafUrl);
+    const stred = plagatVzorka(ctx, pxW * P.cx, pxH * P.cy, pxW * 0.04);
     ctx.drawImage(g, pxW * P.cx + graf.vb.x * graf.k, pxH * P.cy + graf.vb.y * graf.k, graf.vb.w * graf.k, graf.vb.h * graf.k);
 
+    if (plagatVzorka(ctx, pxW * P.cx, pxH * P.cy, pxW * 0.04) === stred) return null;   // graf sa nevykreslil
+    const ramcek = plagatVzorka(ctx, pxW * P.cx, pxH * P.textY, pxW * 0.08);
     // Text v rámčeku dole: jeden alebo dva riadky, podľa toho, čo dá väčšie písmo
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = PLAGAT_FARBA;
     // Cinzel má len veľké tvary, preto sa náhradné písmo vypíše veľkými písmenami
@@ -6496,6 +6512,17 @@ async function saveFanPoster() {
     }
     ctx.font = `700 ${naj.fs}px ${napisPismo}`;
     naj.riadky.forEach((r, i) => ctx.fillText(r, pxW * P.cx, pxH * P.textY + (i - (naj.riadky.length - 1) / 2) * naj.fs * 1.18));
+    if (plagatVzorka(ctx, pxW * P.cx, pxH * P.textY, pxW * 0.08) === ramcek) return null;   // text sa nevykreslil
+    return { cv, ctx, pxH };
+    };
+
+    let vysledok = null;
+    for (const podiel of [1, 0.7, 0.5]) {
+      vysledok = await zlozit(Math.round(pxW * podiel));
+      if (vysledok) { pxW = Math.round(pxW * podiel); break; }
+    }
+    if (!vysledok) throw new Error(plagatT('mem'));
+    const { cv, ctx, pxH } = vysledok;
 
     const data = cv.toDataURL('image/jpeg', 0.92);
     if (data.length < 1000) throw new Error(plagatT('mem'));
@@ -6509,7 +6536,7 @@ async function saveFanPoster() {
     pdf.addImage(data, 'JPEG', (sw - iw) / 2, (sh - ih) / 2, iw, ih);
     pdf.save(`plagat-${format.toUpperCase()}.pdf`);
     cv.width = cv.height = 1;
-    showToast(t('msgPdfOk') + (nahradne ? ' ' + plagatT('offline') : ''), 'success');
+    showToast(t('msgPdfOk') + ` (${pxW} × ${pxH} px)` + (nahradne ? ' ' + plagatT('offline') : ''), 'success');
   } catch (err) { showToast(t('msgPdfErr') + ' ' + err.message, 'error'); }
   finally { if (ramUrl) URL.revokeObjectURL(ramUrl); if (grafUrl) URL.revokeObjectURL(grafUrl); loaderKoniec(); }
 }
@@ -6639,8 +6666,11 @@ applyTheme();
             <i class="ph-bold ph-image text-lg"></i> <span id="plagatText">Plagát na tlač (PDF)</span>
           </button>
           <input id="plagatNapis" type="text" maxlength="90" title="Text v rámčeku" class="w-full text-xs p-1.5 rounded-lg bg-[#f5e6c8] border border-[#c9a96e] text-[#4a3420]">
-          <select id="plagatGens" class="w-full text-xs p-1.5 rounded-lg bg-[#f5e6c8] border border-[#c9a96e] text-[#4a3420]">
+          <select id="plagatGens" onchange="document.getElementById('plagatFormat').value = +this.value > 7 ? 'a0' : 'a1'" class="w-full text-xs p-1.5 rounded-lg bg-[#f5e6c8] border border-[#c9a96e] text-[#4a3420]">
             <option value="5">5</option><option value="6">6</option><option value="7" selected>7</option><option value="8">8</option><option value="9">9</option>
+          </select>
+          <select id="plagatFormat" title="Formát papiera" class="w-full text-xs p-1.5 rounded-lg bg-[#f5e6c8] border border-[#c9a96e] text-[#4a3420]">
+            <option value="a2">A2 (594 × 420 mm)</option><option value="a1" selected>A1 (841 × 594 mm)</option><option value="a0">A0 (1189 × 841 mm)</option>
           </select>
         </div>
       </div>
