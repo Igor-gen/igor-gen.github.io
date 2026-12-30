@@ -83,6 +83,15 @@ jobs:
       - name: Copy plagat-ram.jpg to site
         run: cp plagat-ram.jpg site/plagat-ram.jpg
 
+      - name: Copy book_first.jpeg to site
+        run: cp book_first.jpeg site/book_first.jpeg
+
+      - name: Copy book_page1.jpeg to site
+        run: cp book_page1.jpeg site/book_page1.jpeg
+
+      - name: Copy book_page2.jpeg to site
+        run: cp book_page2.jpeg site/book_page2.jpeg
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v4
