@@ -5678,24 +5678,212 @@ function updateLastSavedUI() {
   } else { el.innerText = '—'; }
 }
 
-async function putTreeData(session) {
-  for (let attempt = 0; attempt < 4; attempt++) {
-    try {
-      await putTreeDataOnce(session);
-      try { Object.values(treeData.persons).forEach(pp => fileList(pp).forEach(([f]) => { if (f.thumb) f.thumbSent = true; })); } catch (e) {}
-      // Po úspešnom zápise odstráň z lokálnej cache médiá, ktoré už v rodokmeni nie sú.
-      try {
-        const activeKeys = new Set();
-        Object.values(treeData.persons).forEach(pp => fileList(pp).forEach(([f]) => { if (f.key) activeKeys.add(f.key); }));
-        await mediaCachePrune(activeKeys);
-      } catch (e) {}
-      originalTreeData = snapshotBase(treeData);
-      markLastSaved();
-      return;
-    } catch (err) {
-      if (!err || !err.versionConflict) throw err;
-      await resolveVersionConflict(session);
+// ===== Riadkový delta zápis (PATCH /api/tree) + 3-way konflikt na úrovni polí =====
+const PATCH_FIELDS = [
+  'title', 'firstName', 'middleName', 'lastName', 'birthName', 'gender',
+  'birthDate', 'birthPlace', 'birthCountry', 'deathDate', 'deathPlace',
+  'x', 'y', 'candidate'
+];
+
+function personChildrenSignature(p) {
+  return JSON.stringify({
+    events: p.events || [],
+    sources: p.sources || [],
+    addresses: p.addresses || [],
+    occupations: p.occupations || [],
+    notes: packNotesWithStory(p.notes, p.story, p.occupations),
+    story: p.story || '',
+    photos: (p.photos || []).map(slimFile),
+    documents: (p.documents || []).map(slimFile)
+  });
+}
+
+function buildTreePatch(baseTree, curTree) {
+  const bp = (baseTree && baseTree.persons) || {}, cp = curTree.persons || {};
+  const personsAdded = [], personsUpdated = [], personsDeleted = [];
+
+  for (const [id, p] of Object.entries(cp)) {
+    const slimP = Object.assign({}, p, {
+      notes: packNotesWithStory(p.notes, p.story, p.occupations),
+      story: p.story || '',
+      photos: (p.photos || []).map(slimFile),
+      documents: (p.documents || []).map(slimFile)
+    });
+    if (!bp[id]) {
+      personsAdded.push(slimP);
+      continue;
     }
+    const changes = {}, base = {};
+    for (const k of PATCH_FIELDS) {
+      const a = bp[id][k], b = p[k];
+      if (JSON.stringify(a) !== JSON.stringify(b)) {
+        base[k] = a;
+        changes[k] = b;
+      }
+    }
+    const childrenChanged = personChildrenSignature(bp[id]) !== personChildrenSignature(p);
+    if (Object.keys(changes).length || childrenChanged) {
+      personsUpdated.push({
+        id,
+        base,
+        changes,
+        person: childrenChanged ? slimP : undefined
+      });
+    }
+  }
+  for (const id of Object.keys(bp)) {
+    if (!cp[id]) personsDeleted.push(id);
+  }
+
+  const bf = (baseTree && baseTree.families) || {}, cf = curTree.families || {};
+  const familiesUpserted = [], familiesDeleted = [];
+  for (const [id, f] of Object.entries(cf)) {
+    if (JSON.stringify(bf[id]) !== JSON.stringify(f)) familiesUpserted.push(f);
+  }
+  for (const id of Object.keys(bf)) {
+    if (!cf[id]) familiesDeleted.push(id);
+  }
+
+  return {
+    version: treeVersion,
+    fileName: curTree.fileName !== (baseTree && baseTree.fileName) ? curTree.fileName : undefined,
+    personsAdded,
+    personsUpdated,
+    personsDeleted,
+    familiesUpserted,
+    familiesDeleted
+  };
+}
+
+function openFieldConflictModal(conflicts, serverVersion) {
+  return new Promise((resolve) => {
+    const modal = document.getElementById('mergeModal');
+    const list = document.getElementById('mergeConflictList');
+    document.getElementById('mergeTitle').querySelector('span').innerText = mt('title');
+    document.getElementById('mergeIntro').innerText =
+      'Iný používateľ medzitým zmenil rovnaký údaj. Vyberte, ktorú hodnotu chcete ponechať.';
+    document.getElementById('mergeInfo').innerText = `Počet konfliktných polí: ${conflicts.length}`;
+    document.getElementById('mergeBtnAllServer').innerText = mt('rejectAll');
+    document.getElementById('mergeBtnAllMine').innerText = mt('acceptAll');
+    document.getElementById('mergeBtnCancel').innerText = mt('cancel');
+    document.getElementById('mergeBtnApply').innerText = mt('apply');
+
+    const picks = conflicts.map(() => 'server');
+    const render = () => {
+      list.innerHTML = conflicts.map((c, idx) => {
+        const p = treeData.persons[c.id];
+        const name = p ? personNameStr(p) : c.id;
+        const fieldLbl = mt('f_' + c.field) || c.field;
+        const cur = picks[idx];
+        return `<div class="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+          <p class="text-xs font-bold text-slate-700">${esc(name)} — <span class="text-indigo-700">${esc(fieldLbl)}</span></p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="flex items-start gap-2 p-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
+              <input type="radio" name="fc_${idx}" value="server" ${cur === 'server' ? 'checked' : ''} class="mt-0.5 accent-indigo-600">
+              <span class="min-w-0 flex-1"><b class="block text-[10px] uppercase tracking-wide text-slate-400 mb-1">${esc(mt('serverVersion'))}</b>${esc(c.serverValue ?? '—')}</span>
+            </label>
+            <label class="flex items-start gap-2 p-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs">
+              <input type="radio" name="fc_${idx}" value="mine" ${cur === 'mine' ? 'checked' : ''} class="mt-0.5 accent-indigo-600">
+              <span class="min-w-0 flex-1"><b class="block text-[10px] uppercase tracking-wide text-slate-400 mb-1">${esc(mt('myVersion'))}</b>${esc(c.localValue ?? '—')}</span>
+            </label>
+          </div>
+        </div>`;
+      }).join('');
+      list.querySelectorAll('input[type="radio"]').forEach((inp) => {
+        inp.addEventListener('change', () => {
+          const i = Number(inp.name.replace('fc_', ''));
+          picks[i] = inp.value;
+        });
+      });
+    };
+    render();
+
+    const close = (val) => { modal.classList.add('hidden'); resolve(val); };
+    document.getElementById('mergeBtnAllServer').onclick = () => { picks.fill('server'); render(); };
+    document.getElementById('mergeBtnAllMine').onclick = () => { picks.fill('mine'); render(); };
+    document.getElementById('mergeBtnCancel').onclick = () => close(null);
+    document.getElementById('mergeBtnApply').onclick = () => {
+      conflicts.forEach((c, idx) => {
+        const p = treeData.persons[c.id];
+        if (!p || c.field === '_deleted') return;
+        if (originalTreeData && originalTreeData.persons && originalTreeData.persons[c.id]) {
+          originalTreeData.persons[c.id][c.field] = c.serverValue;
+        }
+        if (picks[idx] === 'server') {
+          p[c.field] = c.serverValue;
+        }
+      });
+      treeVersion = Number(serverVersion);
+      close(true);
+    };
+    modal.classList.remove('hidden');
+    list.scrollTop = 0;
+  });
+}
+
+async function putTreeData(session) {
+  if (treeSource !== 'server') throw new Error(t('msgNotFromServer'));
+  if (!Object.keys(treeData.persons).length) throw new Error(t('msgDbEmptyTree'));
+  if (!Number.isSafeInteger(treeVersion) || treeVersion < 0) throw new Error(t('msgNoVersion'));
+
+  await uploadPendingFiles(session);
+
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const patch = buildTreePatch(originalTreeData, treeData);
+    const hasChanges =
+      patch.fileName !== undefined ||
+      patch.personsAdded.length > 0 ||
+      patch.personsUpdated.length > 0 ||
+      patch.personsDeleted.length > 0 ||
+      patch.familiesUpserted.length > 0 ||
+      patch.familiesDeleted.length > 0;
+
+    if (!hasChanges) return true;
+
+    const res = await backendFetch('/api/tree', 'PATCH', {
+      headers: await clerkAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(patch),
+      timeout: 120000
+    });
+
+    if (res.status === 409) {
+      const data = await res.json().catch(() => ({}));
+      if (data.error === 'field_conflict' && Array.isArray(data.conflicts)) {
+        const applied = await openFieldConflictModal(data.conflicts, data.currentVersion);
+        if (!applied) {
+          const e = new Error(mt('cancelled'));
+          e.mergeCancelled = true;
+          throw e;
+        }
+        continue;
+      }
+      const err = new Error(t('msgVersionConflictErr'));
+      err.versionConflict = true;
+      err.currentVersion = data.currentVersion;
+      throw err;
+    }
+
+    if (!res.ok) {
+      const err = await backendError(res, 'msgDbSessionExpired');
+      if (res.status === 401) err.sessionExpired = true;
+      throw err;
+    }
+
+    const result = await res.json().catch(() => null);
+    if (!result || result.ok !== true || !Number.isSafeInteger(Number(result.version))) {
+      throw new Error(t('msgBadVersion'));
+    }
+
+    treeVersion = Number(result.version);
+    try {
+      Object.values(treeData.persons).forEach((pp) => fileList(pp).forEach(([f]) => { if (f.thumb) f.thumbSent = true; }));
+      const activeKeys = new Set();
+      Object.values(treeData.persons).forEach((pp) => fileList(pp).forEach(([f]) => { if (f.key) activeKeys.add(f.key); }));
+      await mediaCachePrune(activeKeys);
+    } catch (e) {}
+    originalTreeData = snapshotBase(treeData);
+    markLastSaved();
+    return true;
   }
   throw new Error(mt('tooMany'));
 }
@@ -5907,7 +6095,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '30_12_2026_V42';
+const APP_VERSION = '31_12_2026_V43';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
