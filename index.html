@@ -3170,6 +3170,7 @@ function editNoteOnCard(personId, idx) {
     selectPerson(personId, false);
     autoSaveNow();
     showToast(t('msgNoteSaved'), 'success');
+      zapisHned();
   });
 }
 
@@ -3358,6 +3359,7 @@ function editStoryOnCard(personId) {
     selectPerson(personId, false);
     autoSaveNow();
     showToast(t('msgStorySaved'), 'success');
+      zapisHned();
   });
 }
 
@@ -3374,6 +3376,7 @@ function editStoryInModal() {
       if (currentSelectedPersonId === pid) selectPerson(pid, false);
       autoSaveNow();
       showToast(t('msgStorySaved'), 'success');
+      zapisHned();
     }
   });
 }
@@ -3389,6 +3392,7 @@ function clearStoryInModal() {
     treeData.persons[pid].story = '';
     if (currentSelectedPersonId === pid) selectPerson(pid, false);
     autoSaveNow();
+    zapisHned();
   }
 }
 
@@ -4179,6 +4183,7 @@ function savePersonForm(e) {
   }
   // Nová, odpojená či práve pripojená osoba sa ukáže vycentrovaná na svojom plátne (hlavnom alebo Kandidáti).
   if (isNew || vrateneKandidati || prepojeno) centerOnPerson(p.id, 0.8);
+  zapisHned();
 }
 
 // ===== PREPOJENIE KANDIDÁTSKEJ VETVY S RODOKMEŇOM =====
@@ -4326,6 +4331,7 @@ function confirmLinkCandidate() {
     centerOnPerson(candId);
     showToast(t('msgLinked'), "success");
     autoSaveNow();
+    zapisHned();
   }
 }
 
@@ -4333,7 +4339,7 @@ function deleteCurrentPerson() {
   { const x = document.getElementById('editPersonId').value; if (x && (!smieUpravit(x) || jeZamknuta(x))) { showToast(priT('linked'), 'error'); return; } }
   const pId = document.getElementById('editPersonId').value; if (!pId || !treeData.persons[pId]) return; 
   
-  showConfirm(t('confirmTitle'), t('confirmDelPerson'), () => {
+  showConfirm(t('confirmTitle'), t('confirmDelPerson') + (treeSource === 'server' ? ' ' + zapisT('del') : ''), () => {
     pushUndoSnapshot();
     const p = treeData.persons[pId];
     if (p.famc && treeData.families[p.famc]) treeData.families[p.famc].children = treeData.families[p.famc].children.filter(c => c !== pId);
@@ -4341,6 +4347,7 @@ function deleteCurrentPerson() {
     delete treeData.persons[pId]; recentEditedIds = recentEditedIds.filter(id => id !== pId); closePersonEditor();
     const remainingIds = Object.keys(treeData.persons); if (remainingIds.length > 0) selectPerson(remainingIds[0]); else currentSelectedPersonId = null;
     updateRecentListUI(); updateCountsUI(); autoLayoutTree(false); showToast(t('msgDelOk'), "info"); autoSaveNow();
+    zapisHned();
   });
 }
 
@@ -5678,6 +5685,37 @@ function updateLastSavedUI() {
   } else { el.innerText = '—'; }
 }
 
+// ===== Okamžitý zápis zmien do databázy po úprave na karte osoby =====
+const ZAPIS_I18N = {
+  sk:{busy:'Zapisujem zmeny do databázy…',ok:'Zmeny boli zapísané do databázy na serveri.',fail:'POZOR: zmeny sa NEZAPÍSALI do databázy na serveri. Sú len v tomto počítači. Skontroluj pripojenie a klikni na „Zapísať na server (SQL)“.',local:'Zmeny nie sú na serveri – pracuješ s lokálnou kópiou. Pripoj databázu.',del:'Osoba sa úplne vymaže z databázy na serveri, aj s jej fotografiami a dokumentmi.'},
+  cs:{busy:'Zapisuji změny do databáze…',ok:'Změny byly zapsány do databáze na serveru.',fail:'POZOR: změny se NEZAPSALY do databáze na serveru. Jsou jen v tomto počítači. Zkontroluj připojení a klikni na „Zapsat na server (SQL)“.',local:'Změny nejsou na serveru – pracuješ s místní kopií. Připoj databázi.',del:'Osoba se úplně smaže z databáze na serveru, i s jejími fotografiemi a dokumenty.'},
+  en:{busy:'Writing the changes to the database…',ok:'The changes were written to the database on the server.',fail:'WARNING: the changes were NOT written to the server database. They exist only on this computer. Check the connection and click “Write to server (SQL)”.',local:'The changes are not on the server – you are working with a local copy. Connect the database.',del:'The person will be completely deleted from the database on the server, including photos and documents.'},
+  de:{busy:'Änderungen werden in die Datenbank geschrieben…',ok:'Die Änderungen wurden in die Datenbank auf dem Server geschrieben.',fail:'ACHTUNG: Die Änderungen wurden NICHT in die Serverdatenbank geschrieben. Sie liegen nur auf diesem Computer. Verbindung prüfen und „Auf Server schreiben (SQL)“ klicken.',local:'Die Änderungen sind nicht auf dem Server – Sie arbeiten mit einer lokalen Kopie. Datenbank verbinden.',del:'Die Person wird vollständig aus der Datenbank auf dem Server gelöscht, samt Fotos und Dokumenten.'}
+};
+const zapisT = k => (ZAPIS_I18N[currentLang] || ZAPIS_I18N.sk)[k];
+let zapisRad = Promise.resolve();   // zápisy idú po jednom, v poradí úprav
+function zapisHned() {
+  zapisRad = zapisRad.then(async () => {
+    if (isReadOnly()) return;
+    if (treeSource !== 'server') { showToast(zapisT('local'), 'error'); return; }
+    let chyba = null;
+    loaderZaciatok(zapisT('busy'));
+    try {
+      const session = await getClerkSession();
+      await putTreeData(session);
+      if (osobnyPristup()) { adminCheckedFor = null; await checkAdminRole(); }   // okruh sa mohol rozšíriť
+    } catch (err) {
+      chyba = err;
+    } finally {
+      loaderKoniec();
+      aktualizujTlacZapisNaServer();
+    }
+    if (chyba) { console.error(chyba); alert(`${zapisT('fail')}\n\n${chyba.message || ''}`); }
+    else showToast(zapisT('ok'), 'success');
+  }).catch(e => console.error(e));
+  return zapisRad;
+}
+
 async function putTreeData(session) {
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
@@ -5794,6 +5832,7 @@ async function putTreeDataOnce(session) {
   }
 
   treeVersion = Number(result.version);
+  SERVER_OSOBY = new Map(JSON.parse(body).persons.map(p => [p.id, p]));
 }
 
 
@@ -5907,7 +5946,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '30_12_2026_V42';
+const APP_VERSION = '30_12_2026_V43 zmena zápisu DB';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
