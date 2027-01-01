@@ -782,7 +782,7 @@
 </div>
 
 <!-- KONFLIKT ZMIEN: výber medzi záznamom na serveri a mojím záznamom -->
-<div id="mergeModal" class="fixed inset-0 z-[90] bg-slate-900/70 backdrop-blur-sm hidden flex items-center justify-center p-2 sm:p-4">
+<div id="mergeModal" class="fixed inset-0 z-[210] bg-slate-900/60 hidden flex items-center justify-center p-2 sm:p-4">
   <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[94vh] flex flex-col overflow-hidden border border-slate-200">
     <div class="px-4 sm:px-5 py-3 border-b border-slate-100 bg-amber-50">
       <h3 id="mergeTitle" class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2"><i class="ph-bold ph-git-merge text-amber-600"></i><span></span></h3>
@@ -4181,8 +4181,8 @@ function savePersonForm(e) {
   if (prepojeno) {
     showToast(t('msgLinked'), "success");
   }
-  // Nová, odpojená či práve pripojená osoba sa ukáže vycentrovaná na svojom plátne (hlavnom alebo Kandidáti).
-  if (isNew || vrateneKandidati || prepojeno) centerOnPerson(p.id, 0.8);
+  // Uložená osoba sa ukáže vycentrovaná a priblížená na svojom plátne (hlavnom alebo Kandidáti).
+  centerOnPerson(p.id, 0.8);   // po každom uložení sa ukáže práve uložená osoba, aj keď je v inom diagrame
   zapisHned();
 }
 
@@ -4335,7 +4335,14 @@ function confirmLinkCandidate() {
   }
 }
 
-function deleteCurrentPerson() {
+async function deleteCurrentPerson() {
+  if (treeSource === 'server') {
+    const editor = document.getElementById('personEditModal'), bolo = editor && !editor.classList.contains('hidden');
+    if (bolo) editor.classList.add('hidden');
+    const obnovene = await obnovAkTreba();
+    if (obnovene) { alert(obnovaT('retry')); return; }
+    if (bolo) editor.classList.remove('hidden');
+  }
   { const x = document.getElementById('editPersonId').value; if (x && (!smieUpravit(x) || jeZamknuta(x))) { showToast(priT('linked'), 'error'); return; } }
   const pId = document.getElementById('editPersonId').value; if (!pId || !treeData.persons[pId]) return; 
   
@@ -5625,7 +5632,9 @@ function showMergeModal(ctx) {
         <label class="flex items-start gap-2 p-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs"><input type="radio" name="mc_${i}" value="theirs" checked class="mt-0.5 accent-indigo-600"><span class="min-w-0 flex-1"><b class="block text-[10px] uppercase tracking-wide text-slate-400 mb-1">${esc(mt('serverVersion'))}</b>${body(c.theirsLines, c.theirsText, c.theirsNote)}</span></label>
         <label class="flex items-start gap-2 p-2 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs"><input type="radio" name="mc_${i}" value="mine" class="mt-0.5 accent-indigo-600"><span class="min-w-0 flex-1"><b class="block text-[10px] uppercase tracking-wide text-slate-400 mb-1">${esc(mt('myVersion'))}</b>${body(c.mineLines, c.mineText, c.mineNote)}</span></label>
       </div></div>`).join('');
-    const done = (val) => { modal.classList.add('hidden'); resolve(val); };
+    const hodiny = document.getElementById('appLoader'), hodinyStav = hodiny ? hodiny.style.display : '';
+    if (hodiny) hodiny.style.display = 'none';
+    const done = (val) => { modal.classList.add('hidden'); if (hodiny) hodiny.style.display = hodinyStav; resolve(val); };
     document.getElementById('mergeBtnApply').onclick = () => done(ctx.conflicts.map((_, i) => ((modal.querySelector('input[name="mc_' + i + '"]:checked') || {}).value === 'mine')));
     document.getElementById('mergeBtnCancel').onclick = () => done(null);
     document.getElementById('mergeBtnAllServer').onclick = () => modal.querySelectorAll('input[value="theirs"]').forEach(r => { r.checked = true; });
@@ -5715,6 +5724,68 @@ function zapisHned() {
   }).catch(e => console.error(e));
   return zapisRad;
 }
+
+// ===== Automatické obnovenie, keď rodokmeň zmenil iný používateľ =====
+const OBNOVA_I18N = {
+  sk:{done:'Rodokmeň sa obnovil – iný používateľ ho medzitým zmenil.',retry:'Iný používateľ medzitým zmenil rodokmeň. Údaje sa obnovili – skontroluj osobu a akciu zopakuj.'},
+  cs:{done:'Rodokmen se obnovil – jiný uživatel ho mezitím změnil.',retry:'Jiný uživatel mezitím změnil rodokmen. Údaje se obnovily – zkontroluj osobu a akci zopakuj.'},
+  en:{done:'The tree was refreshed – another user changed it.',retry:'Another user changed the tree. The data was refreshed – check the person and repeat the action.'},
+  de:{done:'Stammbaum aktualisiert – ein anderer Benutzer hat ihn geändert.',retry:'Ein anderer Benutzer hat den Stammbaum geändert. Daten aktualisiert – Person prüfen und Aktion wiederholen.'}
+};
+const obnovaT = k => (OBNOVA_I18N[currentLang] || OBNOVA_I18N.sk)[k];
+let obnovaBezi = null;
+// Je otvorené nejaké okno (editor, galéria, vejár, potvrdenie…)? Vtedy sa údaje pod rukami nemenia.
+function jeOtvoreneOkno() {
+  return Array.from(document.querySelectorAll('.fixed.inset-0')).some(el => {
+    const s = getComputedStyle(el);
+    return el.id !== 'appLoader' && el.getClientRects().length > 0 && s.display !== 'none' && s.visibility !== 'hidden' && s.pointerEvents !== 'none' && +s.opacity > 0;
+  });
+}
+// Vráti true, ak sa zo servera načítala novšia verzia.
+function obnovAkTreba() {
+  if (obnovaBezi) return obnovaBezi;
+  obnovaBezi = (async () => {
+    const volno = () => treeSource === 'server' && dbConnection && !isTreeDirty() && !jeOtvoreneOkno();
+    if (!volno()) return false;
+    try {
+      const session = await getClerkSession();
+      const res = await backendFetch('/api/tree?version=1', 'GET', { headers: await clerkAuthHeaders(), silentLoader: true, timeout: 15000 });
+      if (!res.ok) return false;
+      const info = await res.json();
+      if (!(Number(info.version) > Number(treeVersion))) return false;
+      const data = Array.isArray(info.persons) ? info : await fetchTreeData(session);
+      if (!volno()) return false;   // medzitým sa začala úprava
+      const strom = serverDataToTree(data);
+      const vybrana = currentSelectedPersonId;
+      treeData = { fileName: data.fileName || treeData.fileName, persons: strom.persons, families: strom.families, files: {} };
+      treeVersion = Number(data.version);
+      try { opravSirotov(); } catch (e) {}
+      originalTreeData = snapshotBase(treeData);
+      hydratePromise = hydrateFiles(session);
+      autoLayoutTree(false);   // zachová priblíženie a polohu
+      if (vybrana && treeData.persons[vybrana]) selectPerson(vybrana, false);
+      try { updateRodDiagramSelect(); } catch (e) {}
+      aktualizujTlacZapisNaServer();
+      showToast(obnovaT('done'), 'info');
+      return true;
+    } catch (e) { console.warn('obnova', e); return false; }
+  })().finally(() => { obnovaBezi = null; });
+  return obnovaBezi;
+}
+// Kontrola každých 60 s; po 10 minútach bez pohybu (myš, dotyk, klávesnica) sa pozastaví a po návrate hneď obnoví.
+const OBNOVA_INTERVAL = 60000, OBNOVA_NECINNOST = 600000;
+let poslednaAktivita = Date.now();
+const jeNecinny = () => Date.now() - poslednaAktivita >= OBNOVA_NECINNOST;
+function zaznamenajAktivitu() {
+  const vratilSa = jeNecinny();
+  poslednaAktivita = Date.now();
+  if (vratilSa && !document.hidden) obnovAkTreba();
+}
+['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart', 'touchmove'].forEach(u => window.addEventListener(u, zaznamenajAktivitu, { passive: true, capture: true }));
+function obnovaPoNavrate() { if (document.hidden) return; poslednaAktivita = Date.now(); obnovAkTreba(); }
+setInterval(() => { if (!document.hidden && !jeNecinny()) obnovAkTreba(); }, OBNOVA_INTERVAL);
+document.addEventListener('visibilitychange', obnovaPoNavrate);
+window.addEventListener('focus', obnovaPoNavrate);
 
 async function putTreeData(session) {
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -5946,7 +6017,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '30_12_2026_V43 zmena zápisu DB';
+const APP_VERSION = '01_01_2027_V46 zmena zápisu DB';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
@@ -9157,7 +9228,7 @@ async function generujDocxKnihu(vybraneRodySet = null) {
 })();
 </script>
 <!-- ===== MODERNÉ ROTUJÚCE KOLIESKO – PRESÝPACIE HODINY V STREDE OKNA ===== -->
-<div id="appLoader" aria-hidden="true" style="position:fixed;inset:0;z-index:200;background:rgba(13,19,26,.52);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);align-items:center;justify-content:center;">
+<div id="appLoader" aria-hidden="true" style="position:fixed;inset:0;z-index:200;background:rgba(13,19,26,.35);align-items:center;justify-content:center;">
   <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 36px;border-radius:24px;background:linear-gradient(180deg,rgba(30,41,59,0.88),rgba(15,23,42,0.92));border:1px solid rgba(148,163,184,0.22);box-shadow:0 25px 60px rgba(0,0,0,0.55),inset 0 0 32px rgba(56,189,248,0.08);">
     <div style="position:relative;width:84px;height:84px;display:flex;align-items:center;justify-content:center;">
       <!-- Vonkajší svietiaci prstenec (točiace sa koliesko) -->
@@ -9253,6 +9324,8 @@ async function generujDocxKnihu(vybraneRodySet = null) {
 </script>
 
 <style>
+/* pozadie za oknami sa nerozmazáva, aby bolo vidieť, čoho sa hlásenie týka */
+.backdrop-blur-sm, .backdrop-blur, .backdrop-blur-md { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 /* ===== ZVÝŠENIE KONTRASTU TEXTOV (čitateľnosť) =====
    Svetlošedé texty na svetlých plochách sa stmavia o 1–2 stupne palety.
    Texty na tmavých plochách (text-slate-200/300 v tmavých modáloch,
