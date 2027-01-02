@@ -2,7 +2,7 @@
 <html lang="sk">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Genealogy - Rodokmeň</title>
   <!-- Favicon: emblém rodokmeňa (kompas so stromom života) ako inline SVG -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%230d131a'/%3E%3Cg fill='%23a9d0f8' fill-opacity='0.92' stroke='%238fc4ff' stroke-width='1' stroke-linejoin='round'%3E%3Cpolygon points='50,2 57,44 43,44'/%3E%3Cpolygon points='50,98 57,56 43,56'/%3E%3Cpolygon points='98,50 56,57 56,43'/%3E%3Cpolygon points='2,50 44,57 44,43'/%3E%3C/g%3E%3Cg fill='%238fc4ff' fill-opacity='0.45'%3E%3Cpolygon points='50,50 78,22 56,44'/%3E%3Cpolygon points='50,50 22,22 44,44'/%3E%3Cpolygon points='50,50 78,78 56,56'/%3E%3Cpolygon points='50,50 22,78 44,56'/%3E%3C/g%3E%3Ccircle cx='50' cy='50' r='29' fill='%2317314f' stroke='%238fc4ff' stroke-width='2'/%3E%3Cg fill='none' stroke='%23dcecff' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M50 70 V52'/%3E%3Cpath d='M50 62 C43 60 39 55 38 48'/%3E%3Cpath d='M50 62 C57 60 61 55 62 48'/%3E%3Cpath d='M50 56 C46 52 44 46 45 40'/%3E%3Cpath d='M50 56 C54 52 56 46 55 40'/%3E%3Cpath d='M50 52 V34'/%3E%3C/g%3E%3Cg fill='%23dcecff'%3E%3Ccircle cx='38' cy='47' r='2.8'/%3E%3Ccircle cx='62' cy='47' r='2.8'/%3E%3Ccircle cx='45' cy='39' r='2.8'/%3E%3Ccircle cx='55' cy='39' r='2.8'/%3E%3Ccircle cx='50' cy='33' r='3'/%3E%3C/g%3E%3C/svg%3E">
@@ -50,9 +50,16 @@
     .rich-notes ol { list-style: decimal; padding-left: 1.35rem; margin: 0.15rem 0; }
     .rich-notes li { margin: 0.1rem 0; }
   
+    /* iPad a telefón: 100vh zahŕňa aj plochu pod lištou prehliadača, 100dvh len to, čo je naozaj vidieť */
+    #mainApp { height: 100vh; height: 100dvh; padding-bottom: env(safe-area-inset-bottom, 0px); box-sizing: border-box; }
+    /* ľavý panel sa dá posúvať a tlačidlo Vejárový graf sa nikdy neoreže */
+    #leftSidebar { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    #leftSidebar > * { flex-shrink: 0; }
+    #leftSidebar > .flex-1 { flex-shrink: 1; min-height: 90px; }
+    @media (max-width:767px){ #leftSidebar { height: 100dvh; padding-bottom: env(safe-area-inset-bottom, 0px); } }
     /* Súkromný zápisník vľavo od chatu (chat: right:16px, 260 px / 380 px po rozbalení) */
     #notebookDock{position:absolute;right:288px;bottom:16px;width:260px;height:40px;z-index:16;display:none;flex-direction:column;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 10px 15px -3px rgba(0,0,0,.12);overflow:hidden;transition:width .2s ease,height .2s ease,right .2s ease}
-    #notebookDock.nb-open{width:380px;height:min(500px,calc(100vh - 32px))}
+    #notebookDock.nb-open{width:380px;height:min(500px,calc(100dvh - 32px))}
     #notebookDock.chat-open{right:408px}
     @media (max-width:767px){
       #notebookDock{right:auto;left:16px;width:40px}
@@ -1748,10 +1755,11 @@ function parseGedcomString(text, fileName, attachedFiles) {
           else if (tagOrId === "_STORY") { currentEntity.story = value; }
           else if (tagOrId === "OBJE") { currentEntity._obje = currentEntity._obje || []; currentEntity._obje.push({ file: "", main: false }); }
         } else if (level === 2) {
-          if (currentSubTag === "OBJE" && currentEntity._obje && currentEntity._obje.length) { const lo = currentEntity._obje[currentEntity._obje.length - 1]; if (tagOrId === "FILE") lo.file = value; else if (tagOrId === "_PRIM") lo.main = (value.toUpperCase() === "Y"); else if (tagOrId === "TITL") lo.title = value; }
+          if (currentSubTag === "OBJE" && currentEntity._obje && currentEntity._obje.length) { const lo = currentEntity._obje[currentEntity._obje.length - 1]; if (tagOrId === "FILE") lo.file = value; else if (tagOrId === "_PRIM") lo.main = (value.toUpperCase() === "Y"); else if (tagOrId === "_SHARE") lo.share = Number(value) || 0; else if (tagOrId === "TITL") lo.title = value; }
           else if (currentSubTag === "NOTE" && (tagOrId === "CONT" || tagOrId === "CONC") && currentEntity.notes.length) { currentEntity.notes[currentEntity.notes.length - 1] += (tagOrId === "CONT" ? "\n" : "") + value; }
           else if (currentSubTag === "_STORY" && (tagOrId === "CONT" || tagOrId === "CONC")) { currentEntity.story = (currentEntity.story || "") + (tagOrId === "CONT" ? "\n" : "") + value; }
           else if (currentSubTag === "SOUR" && tagOrId === "NOTE" && currentEntity.sources.length) { const lastSrc = currentEntity.sources[currentEntity.sources.length - 1]; lastSrc.desc = ((lastSrc.desc || "") + value).trim(); }
+          else if (currentSubTag === "SOUR" && tagOrId === "_SHARE" && currentEntity.sources.length) { currentEntity.sources[currentEntity.sources.length - 1].share = Number(value) || 0; }
           else if (currentSubTag === "BIRT") { if (tagOrId === "DATE") currentEntity.birthDate = value; if (tagOrId === "PLAC") currentEntity.birthPlace = value; } 
           else if (currentSubTag === "DEAT") { if (tagOrId === "DATE") currentEntity.deathDate = value; if (tagOrId === "PLAC") currentEntity.deathPlace = value; } 
           else if (currentSubTag === "OCCU" && currentEntity.occupations && currentEntity.occupations.length) {
@@ -1824,8 +1832,8 @@ function parseGedcomString(text, fileName, attachedFiles) {
       const fObj = attachedFiles[key]; const isImg = ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(fObj.ext) && !/^docs\//.test(String(ref.file).replace(/\\/g, '/'));
       const shownName = fObj.name.split('/').pop().replace(/^[A-Za-z0-9]+_(photo|doc)_\d+_/, '');
       const uid = Math.random().toString(36).slice(2, 9);
-      if (isImg) per.photos.push({ id: 'media_' + uid, name: shownName, data: fObj.data, type: 'photo', isMain: !!ref.main, caption: ref.title || '' });
-      else per.documents.push({ id: 'doc_' + uid, name: shownName, data: fObj.data, type: fObj.ext, caption: ref.title || '' });
+      if (isImg) per.photos.push({ id: 'media_' + uid, name: shownName, data: fObj.data, type: 'photo', isMain: !!ref.main, caption: ref.title || '', share: ref.share || 0 });
+      else per.documents.push({ id: 'doc_' + uid, name: shownName, data: fObj.data, type: fObj.ext, caption: ref.title || '', share: ref.share || 0 });
     });
     if (per.photos.length && !per.photos.some(ph => ph.isMain)) per.photos[0].isMain = true;
   });
@@ -3039,7 +3047,7 @@ function selectPerson(personId, openPanel = true) {
 
   const srcEl = document.getElementById('detailSourcesInfo');
   if (srcEl) {
-    const srcs = (p.sources || []).map(srcObj).filter(o => o.url);
+    const srcs = (p.sources || []).map(srcObj).concat(zdZdielane(p, 'sources').map(z => { const o = srcObj(z.polozka); return { url: o.url, desc: `${o.desc || o.url} (${zdT().from}: ${zdMeno(z.vlastnik)})` }; })).filter(o => o.url);
     srcEl.innerHTML = "";
     if (srcs.length === 0) { srcEl.innerHTML = `<span class="text-slate-400 italic">${t('tNoSources')}</span>`; }
     else {
@@ -3069,7 +3077,7 @@ function selectPerson(personId, openPanel = true) {
     }
   }
 
-  document.getElementById('detailPhotoCount').innerText = p.photos.length; document.getElementById('detailDocCount').innerText = p.documents.length; drawTree();
+  document.getElementById('detailPhotoCount').innerText = mediaOsoby(p, 'photos').length; document.getElementById('detailDocCount').innerText = mediaOsoby(p, 'documents').length; drawTree();
   if (openPanel) openPersonPanelMobile();
 }
 
@@ -3565,7 +3573,7 @@ function openPersonEditor(personId) {
   populateParentSelects(personId, p); populateSpousesEditor(personId, p); populateChildrenEditor(personId, p);
   
   document.getElementById('eventsContainer').innerHTML = ""; (p.events || []).forEach(ev => addEventRow(ev.type, ev.title, ev.date, ev.place));
-  document.getElementById('sourcesContainer').innerHTML = ""; (p.sources || []).forEach(src => { const o = srcObj(src); addSourceRow(o.url, o.desc); });
+  document.getElementById('sourcesContainer').innerHTML = ""; (p.sources || []).forEach(src => { const o = srcObj(src); addSourceRow(o.url, o.desc, o.share); });
   document.getElementById('addressesContainer').innerHTML = ""; (p.addresses || []).forEach(addr => addAddressRow(addr.type, addr.address, addr.dateFrom, addr.dateTo));
   document.getElementById('notesContainer').innerHTML = ""; (p.notes || []).forEach(note => addNoteRow(note));
   const stInp = document.getElementById('editStoryInput'), stPrev = document.getElementById('editStoryPreview'); if (stInp && stPrev) { stInp.value = p.story || ""; stPrev.innerHTML = p.story ? renderStoryHtml(p.story) : `<span class="text-slate-400 italic">${t('tNoStory')}</span>`; }
@@ -3594,14 +3602,55 @@ function toggleEventTitle(selectEl) { const titleInput = selectEl.closest('.even
 
 // Zdroj = { url, desc }; staršie dáta (plain string) sa automaticky konvertujú.
 function srcObj(s) {
-  if (s && typeof s === 'object') return { url: String(s.url || '').trim(), desc: String(s.desc || '').trim() };
+  if (s && typeof s === 'object') return { url: String(s.url || '').trim(), desc: String(s.desc || '').trim(), share: Number(s.share) || 0 };
   return { url: String(s || '').trim(), desc: '' };
 }
 
-function addSourceRow(url = '', desc = '') {
-  const container = document.getElementById('sourcesContainer'); if (container.children.length >= 25) { showToast(t('tMaxSources'), "error"); return; }
-  const row = document.createElement('div'); row.className = "source-row flex items-center gap-2 p-2 rounded-xl bg-white border border-slate-200 shadow-sm";
+// ===== Zdieľanie fotiek, dokumentov a zdrojov na karte rodičov a partnera =====
+// share: 1 = otec, 2 = matka, 4 = partner. Súbor ostáva uložený len raz u vlastníka.
+const ZD_BITY = [[1, 'O', '#2563eb'], [2, 'M', '#dc2626'], [4, 'P', '#16a34a']];
+const ZD_I18N = {
+  sk:{legend:'Zobraziť aj na karte:',names:['otca','matky','partnera'],from:'z karty'},
+  cs:{legend:'Zobrazit i na kartě:',names:['otce','matky','partnera'],from:'z karty'},
+  en:{legend:'Also show on the card of:',names:['father','mother','partner'],from:'from the card of'},
+  de:{legend:'Auch zeigen auf der Karte von:',names:['Vater','Mutter','Partner'],from:'von der Karte'}
+};
+const zdT = () => ZD_I18N[currentLang] || ZD_I18N.sk;
+const ZD_PISMENA = { sk: ['O', 'M', 'P'], cs: ['O', 'M', 'P'], en: ['F', 'M', 'P'], de: ['V', 'M', 'P'] };
+const zdPismeno = i => (ZD_PISMENA[currentLang] || ZD_PISMENA.sk)[i];
+function zdPolicka(share, attr) {
+  return `<span class="inline-flex items-center gap-2 shrink-0">${ZD_BITY.map(([bit, , farba], i) =>
+    `<label class="inline-flex items-center gap-0.5 cursor-pointer" title="${esc(zdT().legend + ' ' + zdT().names[i])}"><input type="checkbox" class="zd-box w-4 h-4 cursor-pointer" data-bit="${bit}" style="accent-color:${farba};outline:2px solid ${farba};outline-offset:0;border-radius:3px" ${(share & bit) ? 'checked' : ''} ${attr}><b class="text-[10px]" style="color:${farba}">${zdPismeno(i)}</b></label>`).join('')}</span>`;
+}
+const zdLegenda = () => `<div class="col-span-full w-full flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5"><span class="font-semibold">${zdT().legend}</span>${ZD_BITY.map(([, , farba], i) => `<span class="inline-flex items-center gap-1"><span style="width:10px;height:10px;border-radius:2px;background:${farba};display:inline-block"></span><b style="color:${farba}">${zdPismeno(i)}</b> = ${zdT().names[i]}</span>`).join('')}</div>`;
+const zdHodnota = prvok => Array.from(prvok.querySelectorAll('.zd-box:checked')).reduce((s, b) => s | +b.dataset.bit, 0);
+// Položky z kariet detí a partnerov, ktoré sa majú ukázať aj na karte osoby p.
+function zdZdielane(p, kluc) {
+  const out = [], pridaj = (vlastnik, bit) => (vlastnik[kluc] || []).forEach(x => { if (Number(x && x.share) & bit) out.push({ polozka: x, vlastnik }); });
+  getChildrenOf(p.id).forEach(c => {
+    const f = c.famc && treeData.families[c.famc]; if (!f) return;
+    if (f.husbandId === p.id) pridaj(c, 1); else if (f.wifeId === p.id) pridaj(c, 2);
+  });
+  getSpousesOf(p.id).forEach(s => pridaj(s.person, 4));
+  return out;
+}
+const zdOd = new Map();   // id položky → meno vlastníka (pre popisky)
+const zdMeno = p => `${p.firstName || ''} ${p.lastName || ''}`.trim();
+// Vlastné súbory a za nimi zdieľané; zoznam obsahuje tie isté objekty, nič sa nekopíruje.
+function mediaOsoby(p, kluc) {
+  if (!p) return [];
+  const vlastne = p[kluc] || [];
+  vlastne.forEach(x => zdOd.delete(x.id));
+  return vlastne.concat(zdZdielane(p, kluc).map(z => { zdOd.set(z.polozka.id, zdMeno(z.vlastnik)); return z.polozka; }));
+}
+const zdPopis = x => [x.caption || '', zdOd.has(x.id) ? `(${zdT().from}: ${zdOd.get(x.id)})` : ''].filter(Boolean).join(' ');
+
+function addSourceRow(url = '', desc = '', share = 0) {
+  const container = document.getElementById('sourcesContainer'); if (container.querySelectorAll('.source-row').length >= 25) { showToast(t('tMaxSources'), "error"); return; }
+  const row = document.createElement('div'); row.className = "source-row flex flex-wrap items-center gap-2 p-2 rounded-xl bg-white border border-slate-200 shadow-sm";
   row.innerHTML = `<i class="ph-bold ph-link text-slate-400 pl-1"></i><input type="text" class="source-desc p-2 rounded-xl border border-slate-300 bg-white flex-1 min-w-0 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="${t('phSourceDesc')}" value="${esc(desc)}"><input type="url" class="source-url p-2 rounded-xl border border-slate-300 bg-slate-50 flex-1 min-w-0 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="https://..." value="${esc(url)}">${recordOrderButtons()}<button type="button" onclick="this.closest('.source-row').remove()" class="p-2 text-rose-600 hover:bg-rose-50 rounded-xl flex-none"><i class="ph-bold ph-trash text-base"></i></button>`;
+  row.insertAdjacentHTML('beforeend', zdPolicka(share, ''));
+  if (!container.querySelector('.zd-legenda')) container.insertAdjacentHTML('afterbegin', `<div class="zd-legenda w-full">${zdLegenda()}</div>`);
   container.appendChild(row);
 }
 
@@ -3891,7 +3940,7 @@ function renderMediaGallery() {
   const grid = document.getElementById('mediaEditGrid');
   if (!galleryItems.length) { grid.innerHTML = `<div class="col-span-full text-center text-slate-400 italic py-10 text-sm">${esc(gt('empty'))}</div>`; return; }
   const isPh = galleryType === 'photo';
-  grid.innerHTML = galleryItems.map((f, index) => {
+  grid.innerHTML = zdLegenda() + galleryItems.map((f, index) => {
     const sel = gallerySelected.has(f.id);
     const body = isPh
       ? ((f.thumb || f.data) ? `<img src="${esc(f.thumb || f.data)}" draggable="false" class="w-full h-full object-cover" style="pointer-events: none; -webkit-user-drag: none; user-select: none;" alt="">` : `<i class="ph-bold ph-image text-4xl text-slate-300"></i>`)
@@ -3904,12 +3953,14 @@ function renderMediaGallery() {
         ${star}
       </div>
       <div class="flex items-center justify-between gap-2"><input type="text" maxlength="300" value="${esc(f.caption || '')}" placeholder="${esc(captionPlaceholder())}" oninput="galleryCaption('${f.id}', this.value)" class="min-w-0 flex-1 p-2 rounded-lg border border-slate-300 bg-slate-50 text-[11px] focus:ring-2 focus:ring-indigo-500 outline-none"><div class="flex items-center gap-1 shrink-0"><button type="button" onclick="galleryMove('${f.id}',-1)" ${index===0?'disabled':''} title="Posunúť nahor" class="p-1.5 rounded-lg text-slate-500 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-30"><i class="ph-bold ph-caret-up"></i></button><button type="button" onclick="galleryMove('${f.id}',1)" ${index===galleryItems.length-1?'disabled':''} title="Posunúť nadol" class="p-1.5 rounded-lg text-slate-500 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-30"><i class="ph-bold ph-caret-down"></i></button></div></div>
+      <div class="flex justify-end">${zdPolicka(Number(f.share) || 0, `onchange="galleryShare('${f.id}', this)"`)}</div>
     </div>`;
   }).join('');
   document.getElementById('mediaSelectAll').checked = galleryItems.length > 0 && gallerySelected.size === galleryItems.length;
 }
 function galleryMove(id, direction) { const i = galleryItems.findIndex(x => x.id === id); const j = i + direction; if (i < 0 || j < 0 || j >= galleryItems.length) return; const tmp = galleryItems[i]; galleryItems[i] = galleryItems[j]; galleryItems[j] = tmp; renderMediaGallery(); }
 function galleryCaption(id, value) { const f = galleryItems.find(x => x.id === id); if (f) f.caption = String(value || '').replace(/[\r\n]+/g, ' ').slice(0, 300); }
+function galleryShare(id, box) { const f = galleryItems.find(x => x.id === id); if (f) f.share = box.checked ? ((Number(f.share) || 0) | +box.dataset.bit) : ((Number(f.share) || 0) & ~box.dataset.bit); }
 function galleryToggle(id, on) { if (on) gallerySelected.add(id); else gallerySelected.delete(id); renderMediaGallery(); }
 function gallerySelectAll(on) { gallerySelected = on ? new Set(galleryItems.map(f => f.id)) : new Set(); renderMediaGallery(); }
 function galleryMakeMain(id) { galleryItems.forEach(f => { f.isMain = (f.id === id); }); renderMediaGallery(); }
@@ -4094,7 +4145,7 @@ function savePersonForm(e) {
 
   const __oldItems = { events: p.events || [], addresses: p.addresses || [], occupations: p.occupations || [] };
   p.events = []; document.querySelectorAll('.event-row').forEach(row => { p.events.push({ id: generateId("E"), type: row.querySelector('.event-type').value, title: row.querySelector('.event-title').value.trim(), date: row.querySelector('.event-date').value.trim(), place: row.querySelector('.event-place').value.trim() }); });
-  p.sources = []; document.querySelectorAll('.source-row').forEach(row => { const o = { url: row.querySelector('.source-url').value.trim(), desc: row.querySelector('.source-desc').value.trim() }; if (o.url) p.sources.push(o); });
+  p.sources = []; document.querySelectorAll('.source-row').forEach(row => { const o = { url: row.querySelector('.source-url').value.trim(), desc: row.querySelector('.source-desc').value.trim(), share: zdHodnota(row) }; if (o.url) p.sources.push(o); });
   p.addresses = []; document.querySelectorAll('.address-row').forEach(row => { p.addresses.push({ id: generateId("A"), type: row.querySelector('.address-type').value, address: row.querySelector('.address-text').value.trim(), dateFrom: row.querySelector('.address-from').value.trim(), dateTo: row.querySelector('.address-to').value.trim() }); });
   p.notes = []; document.querySelectorAll('.note-row .note-input').forEach(input => { const val = input.value.trim(); if (val) p.notes.push(val); });
   const stInp = document.getElementById('editStoryInput'); p.story = stInp ? stInp.value.trim() : (p.story || '');
@@ -4378,14 +4429,14 @@ function switchMediaLightboxTab(tab) {
 let photoViewToken = 0;
 function showPhotoSlider() {
   isMosaicActive = false; document.getElementById('mosaicBtnText').innerText = t('btnMosaic'); document.getElementById('photoSliderView').classList.remove('hidden'); document.getElementById('photoMosaicView').classList.add('hidden');
-  const p = treeData.persons[activeMediaPersonId]; const photos = p.photos || []; const imgEl = document.getElementById('activePhotoImg');
+  const p = treeData.persons[activeMediaPersonId]; const photos = mediaOsoby(p, 'photos'); const imgEl = document.getElementById('activePhotoImg');
   const token = ++photoViewToken;
   if (photos.length === 0) { imgEl.src = "https://placehold.co/600x400/1e293b/ffffff?text=Ziadna+Fotografia"; document.getElementById('activePhotoCaption').innerText = t('tNoPhotoDisplay'); document.getElementById('activePhotoIndex').innerText = "0 / 0"; return; }
   if (currentPhotoIndex >= photos.length) currentPhotoIndex = 0;
   const cur = photos[currentPhotoIndex];
   // V prezentácii vždy uprednostniť originál; miniatúra je iba dočasný náhradný obrazok.
   imgEl.src = cur.data || cur.thumb || "https://placehold.co/600x400/1e293b/ffffff?text=Na%C4%8D%C3%ADtavam";
-  document.getElementById('activePhotoCaption').innerHTML = cur.caption ? `<span class="block text-sm sm:text-base text-white font-semibold max-w-2xl mx-auto break-words">${esc(cur.caption)}</span>` : '';
+  document.getElementById('activePhotoCaption').innerHTML = zdPopis(cur) ? `<span class="block text-sm sm:text-base text-white font-semibold max-w-2xl mx-auto break-words">${esc(zdPopis(cur))}</span>` : '';
   document.getElementById('activePhotoIndex').innerText = `${currentPhotoIndex + 1} / ${photos.length}`;
   if (!cur.data && cur.key) {
     ensureMediaFileData(cur).then(async dataUrl => {
@@ -4399,13 +4450,13 @@ function showPhotoSlider() {
   }
 }
 
-function nextPhoto() { const p = treeData.persons[activeMediaPersonId]; if (!p || !p.photos.length) return; currentPhotoIndex = (currentPhotoIndex + 1) % p.photos.length; showPhotoSlider(); }
-function prevPhoto() { const p = treeData.persons[activeMediaPersonId]; if (!p || !p.photos.length) return; currentPhotoIndex = (currentPhotoIndex - 1 + p.photos.length) % p.photos.length; showPhotoSlider(); }
+function nextPhoto() { const p = treeData.persons[activeMediaPersonId]; const n = mediaOsoby(p, 'photos').length; if (!n) return; currentPhotoIndex = (currentPhotoIndex + 1) % n; showPhotoSlider(); }
+function prevPhoto() { const p = treeData.persons[activeMediaPersonId]; const n = mediaOsoby(p, 'photos').length; if (!n) return; currentPhotoIndex = (currentPhotoIndex - 1 + n) % n; showPhotoSlider(); }
 function togglePhotoMosaic() { isMosaicActive = !isMosaicActive; if (isMosaicActive) showPhotoMosaic(); else showPhotoSlider(); }
 
 function showPhotoMosaic() {
   isMosaicActive = true; document.getElementById('mosaicBtnText').innerText = t('btnSlide'); document.getElementById('photoSliderView').classList.add('hidden'); document.getElementById('photoMosaicView').classList.remove('hidden');
-  const grid = document.getElementById('mosaicGrid'); grid.innerHTML = ""; const p = treeData.persons[activeMediaPersonId]; const photos = p.photos || [];
+  const grid = document.getElementById('mosaicGrid'); grid.innerHTML = ""; const p = treeData.persons[activeMediaPersonId]; const photos = mediaOsoby(p, 'photos');
   if (photos.length === 0) { grid.innerHTML = `<div class="col-span-4 text-center text-slate-400 py-12">${t('tNoPhotoDisplay')}</div>`; return; }
   photos.forEach((ph, idx) => { const preview = ph.thumb || ph.data; grid.innerHTML += `<div class="flex flex-col"><div onclick="currentPhotoIndex = ${idx}; showPhotoSlider();" class="group relative aspect-square rounded-2xl overflow-hidden cursor-pointer border border-white/10 hover:border-indigo-400 transition transform hover:scale-[1.02]">${preview ? `<img src="${esc(preview)}" class="w-full h-full object-cover">` : `<div class="w-full h-full flex items-center justify-center text-slate-500 bg-slate-800"><i class="ph-bold ph-image text-3xl"></i></div>`}<div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition p-3 flex flex-col justify-end">${ph.isMain ? `<span class="text-[9px] text-amber-400 font-bold">${t('tMainPhoto').toUpperCase()}</span>` : ''}</div></div>${ph.caption ? `<p class="mt-1.5 text-[10px] sm:text-xs text-slate-200 text-center leading-snug break-words">${esc(ph.caption)}</p>` : ''}</div>`; });
   // Doplní len lokálne uložené originály – galéria pri otvorení nesťahuje všetky fotografie zo servera.
@@ -4582,7 +4633,7 @@ async function docStiahnut(doc) {
   return true;
 }
 function docStiahnutKlik(ev, docId) {
-  const pp = treeData.persons[activeMediaPersonId]; const doc = pp && (pp.documents || []).find(d => d.id === docId);
+  const pp = treeData.persons[activeMediaPersonId]; const doc = mediaOsoby(pp, 'documents').find(d => d.id === docId);
   if (!doc) return;
   if (doc.data) return;                                   // bežný <a download> z data URL v pamäti
   ev.preventDefault();
@@ -4640,7 +4691,7 @@ function showDocumentsList() {
   document.getElementById('docsListView').classList.remove('hidden');
   document.getElementById('docViewerView').classList.add('hidden');
   const container = document.getElementById('documentsContainer'); container.innerHTML = "";
-  const p = treeData.persons[activeMediaPersonId]; const docs = p.documents || [];
+  const p = treeData.persons[activeMediaPersonId]; const docs = mediaOsoby(p, 'documents');
   if (docs.length === 0) { container.innerHTML = `<div class="text-center text-slate-400 py-12">${t('tNoDocsDisplay')}</div>`; return; }
   docs.forEach((doc, di) => {
     const nahled = docNahledHtml(doc);
@@ -4671,22 +4722,22 @@ function closeDocViewer() {
   documentViewerToken++; document.getElementById('docViewerView').classList.add('hidden'); document.getElementById('docsListView').classList.remove('hidden');
   if (activeDocumentObjectUrl) { URL.revokeObjectURL(activeDocumentObjectUrl); activeDocumentObjectUrl = null; }
 }
-function nextDocument(){ const p=treeData.persons[activeMediaPersonId], a=p&&p.documents||[]; if(a.length){activeDocumentIndex=(activeDocumentIndex+1)%a.length; renderActiveDocument();}}
-function prevDocument(){ const p=treeData.persons[activeMediaPersonId], a=p&&p.documents||[]; if(a.length){activeDocumentIndex=(activeDocumentIndex-1+a.length)%a.length; renderActiveDocument();}}
+function nextDocument(){ const p=treeData.persons[activeMediaPersonId], a=mediaOsoby(p,'documents'); if(a.length){activeDocumentIndex=(activeDocumentIndex+1)%a.length; renderActiveDocument();}}
+function prevDocument(){ const p=treeData.persons[activeMediaPersonId], a=mediaOsoby(p,'documents'); if(a.length){activeDocumentIndex=(activeDocumentIndex-1+a.length)%a.length; renderActiveDocument();}}
 function changeDocumentPage(delta){ activeDocumentPage=Math.max(1,activeDocumentPage+delta); renderActiveDocument(); }
 async function openDocumentViewer(index) {
   activeDocumentIndex=index; activeDocumentPage=1; document.getElementById('docsListView').classList.add('hidden'); document.getElementById('docViewerView').classList.remove('hidden'); renderDocumentThumbStrip(); await renderActiveDocument();
 }
 function renderDocumentThumbStrip() {
-  const p=treeData.persons[activeMediaPersonId], docs=p&&p.documents||[], el=document.getElementById('docViewerThumbs'); if(!el)return;
+  const p=treeData.persons[activeMediaPersonId], docs=mediaOsoby(p,'documents'), el=document.getElementById('docViewerThumbs'); if(!el)return;
   el.innerHTML=docs.map((d,i)=>`<button type="button" onclick="activeDocumentIndex=${i};activeDocumentPage=1;renderActiveDocument()" class="shrink-0 w-12 h-14 rounded border ${i===activeDocumentIndex?'border-amber-300':'border-white/20'} overflow-hidden bg-white text-slate-800 flex items-center justify-center text-[9px]">${d.thumb?`<img src="${esc(d.thumb)}" class="w-full h-full object-cover">`:esc((d.type||'DOC').toUpperCase())}</button>`).join('');
 }
 async function documentAsDataUrl(doc) { return doc.data || await ensureMediaFileData(doc); }
 async function renderActiveDocument() {
-  const token=++documentViewerToken, p=treeData.persons[activeMediaPersonId], docs=p&&p.documents||[], doc=docs[activeDocumentIndex]; if(!doc)return;
+  const token=++documentViewerToken, p=treeData.persons[activeMediaPersonId], docs=mediaOsoby(p,'documents'), doc=docs[activeDocumentIndex]; if(!doc)return;
   const labels=docViewerLabels(), content=document.getElementById('docViewerContent'), typ=String(doc.type||'').toLowerCase();
   document.getElementById('docViewerBackLbl').textContent=labels.back; document.getElementById('docViewerDownloadLbl').textContent=labels.download; document.getElementById('docViewerOpenLbl').textContent=labels.open;
-  document.getElementById('docViewerName').textContent=doc.caption||doc.name||labels.page; document.getElementById('docViewerIndex').textContent=`${activeDocumentIndex+1} / ${docs.length}`;
+  document.getElementById('docViewerName').textContent=zdPopis(doc)||doc.name||labels.page; document.getElementById('docViewerIndex').textContent=`${activeDocumentIndex+1} / ${docs.length}`;
   document.getElementById('docViewerPageLabel').textContent=`${labels.page} ${activeDocumentPage}`; content.innerHTML=`<div class="p-8 text-slate-500">${labels.loading}</div>`;
   document.getElementById('docViewerPages').classList.toggle('hidden',typ!=='pdf'); document.getElementById('docViewerPages').classList.toggle('flex',typ==='pdf');
   let data=''; try{data=await documentAsDataUrl(doc);}catch(e){}
@@ -4718,12 +4769,12 @@ async function renderActiveDocument() {
   content.innerHTML=`<div class="p-8 text-center text-slate-600 max-w-xl"><div class="text-4xl mb-4 font-bold">${esc((typ||'FILE').toUpperCase())}</div><p>${labels.unsupported}</p></div>`;
 }
 async function downloadActiveDocument() {
-  const p=treeData.persons[activeMediaPersonId], doc=p&&(p.documents||[])[activeDocumentIndex]; if(!doc)return;
+  const p=treeData.persons[activeMediaPersonId], doc=mediaOsoby(p,'documents')[activeDocumentIndex]; if(!doc)return;
   if(doc.key){const ok=await docStiahnut(doc);if(!ok)showToast(t('msgDocDownloadFail'),'error');return;}
   if(doc.data){const a=document.createElement('a');a.href=doc.data;a.download=doc.name||'document';a.click();}
 }
 async function openActiveDocumentNewWindow() {
-  const p=treeData.persons[activeMediaPersonId], doc=p&&(p.documents||[])[activeDocumentIndex]; if(!doc)return;
+  const p=treeData.persons[activeMediaPersonId], doc=mediaOsoby(p,'documents')[activeDocumentIndex]; if(!doc)return;
   // Otvoríme prázdne okno synchronizovane v rámci kliknutia, aby ho blokovač popupov nezablokoval.
   const win=window.open('about:blank','_blank'); if(!win){showToast(t('msgDocDownloadFail'),'error');return;}
   try{const data=await documentAsDataUrl(doc);if(!data){win.close();return;}const blob=await(await fetch(data)).blob();if(activeDocumentObjectUrl)URL.revokeObjectURL(activeDocumentObjectUrl);activeDocumentObjectUrl=URL.createObjectURL(blob);win.location.href=activeDocumentObjectUrl;}catch(e){try{win.close();}catch(_){}showToast(t('msgDocDownloadFail'),'error');}
@@ -4782,7 +4833,7 @@ async function saveGedzipTreeInternal() {
           if (ev.type === "EDUC_ZS") ged += `2 TYPE Základná škola\n`; else if (ev.type === "EDUC_SS") ged += `2 TYPE Stredná škola\n`; else if (ev.type === "EDUC_VS") ged += `2 TYPE Vysoká škola\n`; else if (ev.type === "EVEN" && ev.title) ged += `2 TYPE ${ev.title}\n`;
           if (ev.date) ged += `2 DATE ${ev.date}\n`; if (ev.place) ged += `2 PLAC ${ev.place}\n`;
       });
-      if (p.sources && p.sources.length > 0) { p.sources.forEach(src => { const o = srcObj(src); ged += `1 SOUR ${o.url}\n`; if (o.desc) ged += `2 NOTE ${o.desc}\n`; }); }
+      if (p.sources && p.sources.length > 0) { p.sources.forEach(src => { const o = srcObj(src); ged += `1 SOUR ${o.url}\n`; if (o.desc) ged += `2 NOTE ${o.desc}\n`; if (o.share) ged += `2 _SHARE ${o.share}\n`; }); }
       
       (p.addresses || []).forEach(addr => {
           ged += `1 RESI\n`;
@@ -4804,8 +4855,8 @@ async function saveGedzipTreeInternal() {
       if (p.famc && famIdMap[p.famc]) ged += `1 FAMC ${famIdMap[p.famc]}\n`;
       (p.fams || []).forEach(fId => { if (famIdMap[fId]) ged += `1 FAMS ${famIdMap[fId]}\n`; });
 
-      p.photos.forEach((ph, idx) => { const cleanName = ph.name.replace(/[^a-zA-Z0-9._-]/g, '_'); const filename = `media/${newId.replace(/@/g, '')}_photo_${idx}_${cleanName}`; ged += `1 OBJE\n2 FILE ${filename}\n2 FORM ${cleanName.split('.').pop()}\n${ph.caption ? '2 TITL ' + String(ph.caption).replace(/\s*[\r\n]+\s*/g, ' ') + '\n' : ''}${ph.isMain ? '2 _PRIM Y\n' : ''}`; const base64Data = (ph.data || '').split(',')[1]; if (base64Data) zip.file(filename, base64Data, { base64: true }); });
-      p.documents.forEach((dc, idx) => { const cleanName = dc.name.replace(/[^a-zA-Z0-9._-]/g, '_'); const filename = `docs/${newId.replace(/@/g, '')}_doc_${idx}_${cleanName}`; ged += `1 OBJE\n2 FILE ${filename}\n2 FORM ${dc.type}\n${dc.caption ? '2 TITL ' + String(dc.caption).replace(/\s*[\r\n]+\s*/g, ' ') + '\n' : ''}`; const base64Data = (dc.data || '').split(',')[1]; if (base64Data) zip.file(filename, base64Data, { base64: true }); });
+      p.photos.forEach((ph, idx) => { const cleanName = ph.name.replace(/[^a-zA-Z0-9._-]/g, '_'); const filename = `media/${newId.replace(/@/g, '')}_photo_${idx}_${cleanName}`; ged += `1 OBJE\n2 FILE ${filename}\n2 FORM ${cleanName.split('.').pop()}\n${ph.caption ? '2 TITL ' + String(ph.caption).replace(/\s*[\r\n]+\s*/g, ' ') + '\n' : ''}${ph.isMain ? '2 _PRIM Y\n' : ''}`; const base64Data = (ph.data || '').split(',')[1]; if (base64Data) zip.file(filename, base64Data, { base64: true });  if (ph.share) ged += `2 _SHARE ${ph.share}\n`; });
+      p.documents.forEach((dc, idx) => { const cleanName = dc.name.replace(/[^a-zA-Z0-9._-]/g, '_'); const filename = `docs/${newId.replace(/@/g, '')}_doc_${idx}_${cleanName}`; ged += `1 OBJE\n2 FILE ${filename}\n2 FORM ${dc.type}\n${dc.caption ? '2 TITL ' + String(dc.caption).replace(/\s*[\r\n]+\s*/g, ' ') + '\n' : ''}`; const base64Data = (dc.data || '').split(',')[1]; if (base64Data) zip.file(filename, base64Data, { base64: true });  if (dc.share) ged += `2 _SHARE ${dc.share}\n`; });
     });
 
     Object.keys(treeData.families).forEach(oldFamId => {
@@ -5232,7 +5283,7 @@ function storyPlain(html) {
   return (d.textContent || '').replace(/\u00a0/g, ' ').trim();
 }
 
-function slimFile(f) { return { id: f.id, name: f.name, type: f.type, isMain: !!f.isMain, caption: f.caption || '', key: f.key, mime: f.mime || '', size: f.size || 0, thumb: (f.thumb && !f.thumbSent) ? f.thumb : '' }; }
+function slimFile(f) { return { id: f.id, name: f.name, type: f.type, isMain: !!f.isMain, caption: f.caption || '', share: Number(f.share) || 0, key: f.key, mime: f.mime || '', size: f.size || 0, thumb: (f.thumb && !f.thumbSent) ? f.thumb : '' }; }
 
 // Pri bežnom načítaní sa originály médií neťahajú. Výnimkou sú malé portrétové
 // náhľady osôb v diagramových bublinách: tie musia byť viditeľné hneď po otvorení.
@@ -5368,8 +5419,8 @@ const MERGE_TAB_LISTS = {   // automaticky zlučované záznamy z kariet editora
   events: ['type', 'title', 'date', 'place'],
   addresses: ['type', 'address', 'dateFrom', 'dateTo'],
   occupations: ['title', 'city', 'dateFrom', 'dateTo', 'preferred'],
-  photos: ['name', 'type', 'isMain', 'caption'],
-  documents: ['name', 'type', 'caption']
+  photos: ['name', 'type', 'isMain', 'caption', 'share'],
+  documents: ['name', 'type', 'caption', 'share']
 };
 const mv = (v) => (v == null ? '' : String(v));
 const mNorm = (o, fields) => (o ? JSON.stringify(fields.map(f => ((f === 'isMain' || f === 'preferred') ? !!o[f] : mv(o[f])))) : null);
@@ -5377,7 +5428,7 @@ const mCoreSig = (p) => p ? JSON.stringify(MERGE_PERSON_FIELDS.map(k => mv(p[k])
 const mFamSig = (f) => f ? JSON.stringify([mv(f.husbandId), mv(f.wifeId), mv(f.marrDate), (f.children || []).map(mv).sort()]) : null;
 const mPersonNorm = (p) => p ? JSON.stringify([
   mCoreSig(p), Object.keys(MERGE_TAB_LISTS).map(k => (p[k] || []).map(i => mNorm(i, MERGE_TAB_LISTS[k]))),
-  (p.sources || []).map(s => { const o = srcObj(s); return o.url + ' ' + o.desc; }), (p.notes || []).map(mv)
+  (p.sources || []).map(s => { const o = srcObj(s); return o.url + ' ' + o.desc + ' ' + o.share; }), (p.notes || []).map(mv)
 ]) : null;
 const mPersonName = (p) => ((p && ((mv(p.firstName) + ' ' + mv(p.lastName)).trim() || p.id)) || '?');
 
@@ -5413,7 +5464,7 @@ function mergeSet(ctx, b, m, t) {
 // Zdroje sú objekty {url, desc} – porovnávajú sa podľa kľúča url + desc, výsledkom sú pôvodné objekty.
 function mergeSetSources(ctx, b, m, t) {
   b = (b || []).map(srcObj); m = (m || []).map(srcObj); t = (t || []).map(srcObj);
-  const k = o => o.url + ' ' + o.desc;
+  const k = o => o.url + ' ' + o.desc + ' ' + (Number(o.share) || 0);
   const bs = new Set(b.map(k)), ms = new Set(m.map(k)), ts = new Set(t.map(k)), out = [];
   t.forEach(o => { if (bs.has(k(o)) && !ms.has(k(o))) { ctx.auto++; return; } out.push(o); });
   m.forEach(o => { if (!bs.has(k(o)) && !ts.has(k(o))) { out.push(o); ctx.auto++; } });
@@ -6017,7 +6068,7 @@ treeData = { fileName: data.fileName || 'rodokmen.gdz', persons: sanDb.persons, 
 // Známka verzie – na rýchle overenie, že beží aktuálny súbor (F12 → Console)
 // ===== VERZIA APLIKÁCIE (zobrazuje sa v menu „O aplikácii“) =====
 // Pri každej úprave súboru index.html sa mení iba tento riadok; musí zodpovedať názvu súboru index_DD_MM_RRRR_VXY.html
-const APP_VERSION = '01_01_2027_V46 zmena zápisu DB';
+const APP_VERSION = '02_01_2027_V48 zmena zápisu DB';
 const APP_ADMIN_EMAIL = 'admin@sklencar.eu';
 const APP_MANUAL_URL = 'navod.pdf';   // súbor navod.pdf leží v tom istom priečinku ako index.html (GitHub)
 function openAboutModal() {
@@ -7085,11 +7136,11 @@ const BKP_STLPCE = {
   families: ['id','husband_id','wife_id','marriage_date'],
   family_children: ['family_id','person_id','sort_order'],
   person_events: ['id','person_id','type','title','event_date','place','sort_order'],
-  person_sources: ['id','person_id','url','desc','sort_order'],
+  person_sources: ['id','person_id','url','desc','sort_order','share'],
   person_addresses: ['id','person_id','type','address','date_from','date_to','sort_order'],
   person_occupations: ['id','person_id','title','city','date_from','date_to','sort_order'],
   person_notes: ['id','person_id','note_text','sort_order'],
-  person_files: ['id','person_id','kind','name','ext','mime_type','is_main','content','sort_order','storage_key','size_bytes','caption'],
+  person_files: ['id','person_id','kind','name','ext','mime_type','is_main','content','sort_order','storage_key','size_bytes','caption','thumbnail','share'],
   users: ['id','username','password_hash','created_at'],
   clerk_users: ['id','clerk_user_id','email','name','role','created_at']
 };
@@ -7235,7 +7286,7 @@ async function spracujLokalnuZalohu(fileList) {
     db.person_notes.slice().sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0)).forEach(r => { const p = persons[r.person_id]; if (p && r.note_text) p.notes.push(String(r.note_text)); });
     Object.values(persons).forEach(p => { const u = unpackNotesAndStory(p.notes, p.story, p.occupations); p.notes = u.notes; p.story = u.story; });
     db.person_events.slice().sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0)).forEach(r => { const p = persons[r.person_id]; if (p) p.events.push({ id: r.id, type: r.type || 'EVEN', title: r.title || '', date: r.event_date || '', place: r.place || '' }); });
-    db.person_sources.slice().sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0)).forEach(r => { const p = persons[r.person_id]; if (p && r.url) { let desc = r.desc == null ? '' : String(r.desc); if (r.sort_order == null && /^\d+$/.test(desc.trim())) desc = ''; p.sources.push({ url: String(r.url), desc }); } });
+    db.person_sources.slice().sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0)).forEach(r => { const p = persons[r.person_id]; if (p && r.url) { let desc = r.desc == null ? '' : String(r.desc); if (r.sort_order == null && /^\d+$/.test(desc.trim())) desc = ''; p.sources.push({ share: Number(r.share) || 0,  url: String(r.url), desc }); } });
     db.person_addresses.slice().sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0)).forEach(r => { const p = persons[r.person_id]; if (p) p.addresses.push({ id: r.id, type: r.type || 'PERM', address: r.address || '', dateFrom: r.date_from || '', dateTo: r.date_to || '' }); });
 
     // 6) fotky a dokumenty – obsah z igor-gen-media / igor-gen-docs
@@ -7246,7 +7297,7 @@ async function spracujLokalnuZalohu(fileList) {
       let data = '';
       if (subor) { try { data = await bkpFileToDataUrl(subor); nahrane++; } catch (e) { nenajdene++; } }
       else nenajdene++;
-      const obj = { id: r.id, name: r.name, type: r.kind, isMain: !!Number(r.is_main), caption: r.caption || '', key: r.storage_key || '', mime: r.mime_type || '', size: Number(r.size_bytes) || (subor ? subor.size : 0), data: data };
+      const obj = { id: r.id, name: r.name, type: r.kind, isMain: !!Number(r.is_main), caption: r.caption || '', share: Number(r.share) || 0, key: r.storage_key || '', mime: r.mime_type || '', size: Number(r.size_bytes) || (subor ? subor.size : 0), data: data };
       (r.kind === 'doc' ? p.documents : p.photos).push(obj);
     }
 
@@ -7333,9 +7384,9 @@ function vygenerujSqlDump() {
   fs.forEach(f => (f.children || []).forEach((cid, idx) => out.push(bkpRiadok('family_children', [f.id, cid, idx]))));
   out.push(`CREATE TABLE IF NOT EXISTS person_events (\n    id         TEXT PRIMARY KEY,\n    person_id  TEXT    NOT NULL REFERENCES persons (id) ON DELETE CASCADE,\n    type       TEXT    NOT NULL CHECK (type IN ('BAPM', 'EDUC_ZS', 'EDUC_SS', 'EDUC_VS', 'EVEN')),\n    title      TEXT    NOT NULL DEFAULT '',\n    event_date TEXT    NOT NULL DEFAULT '',\n    place      TEXT    NOT NULL DEFAULT '',\n    sort_order INTEGER NOT NULL DEFAULT 0\n);`);
   ps.forEach(p => (p.events || []).forEach((ev, i) => out.push(bkpRiadok('person_events', [ev.id || generateId('E'), p.id, ev.type || 'EVEN', ev.title || '', ev.date || '', ev.place || '', i]))));
-  out.push(`CREATE TABLE IF NOT EXISTS person_sources (\n    id         INTEGER PRIMARY KEY AUTOINCREMENT,\n    person_id  TEXT    NOT NULL REFERENCES persons (id) ON DELETE CASCADE,\n    url        TEXT    NOT NULL,\n    desc       TEXT    NOT NULL DEFAULT '',\n    sort_order INTEGER NOT NULL DEFAULT 0\n);`);
+  out.push(`CREATE TABLE IF NOT EXISTS person_sources (\n    id         INTEGER PRIMARY KEY AUTOINCREMENT,\n    person_id  TEXT    NOT NULL REFERENCES persons (id) ON DELETE CASCADE,\n    url        TEXT    NOT NULL,\n    desc       TEXT    NOT NULL DEFAULT '',\n    share      INTEGER NOT NULL DEFAULT 0,\n    sort_order INTEGER NOT NULL DEFAULT 0\n);`);
   let srcId = 0;
-  ps.forEach(p => (p.sources || []).forEach((s, i) => { srcId++; const o = srcObj(s); out.push(bkpRiadok('person_sources', [srcId, p.id, o.url, o.desc, i])); }));
+  ps.forEach(p => (p.sources || []).forEach((s, i) => { srcId++; const o = srcObj(s); out.push(`INSERT INTO person_sources (id,person_id,url,desc,sort_order,share) VALUES(${[srcId, p.id, o.url, o.desc, i, o.share || 0].map(bkpSqlVal).join(',')});`); }));
   out.push(`CREATE TABLE IF NOT EXISTS person_addresses (\n    id         TEXT PRIMARY KEY,\n    person_id  TEXT    NOT NULL REFERENCES persons (id) ON DELETE CASCADE,\n    type       TEXT    NOT NULL DEFAULT 'CURRENT' CHECK (type IN ('CURRENT', 'PERM', 'TEMP')),\n    address    TEXT    NOT NULL DEFAULT '',\n    date_from  TEXT    NOT NULL DEFAULT '',\n    date_to    TEXT    NOT NULL DEFAULT '',\n    sort_order INTEGER NOT NULL DEFAULT 0\n);`);
   ps.forEach(p => (p.addresses || []).forEach((a, i) => out.push(bkpRiadok('person_addresses', [a.id || generateId('A'), p.id, a.type || 'PERM', a.address || '', a.dateFrom || '', a.dateTo || '', i]))));
   out.push(`CREATE TABLE IF NOT EXISTS person_occupations (\n    id         TEXT PRIMARY KEY,\n    person_id  TEXT    NOT NULL REFERENCES persons (id) ON DELETE CASCADE,\n    title      TEXT    NOT NULL DEFAULT '',\n    city       TEXT    NOT NULL DEFAULT '',\n    date_from  TEXT    NOT NULL DEFAULT '',\n    date_to    TEXT    NOT NULL DEFAULT '',\n    sort_order INTEGER NOT NULL DEFAULT 0\n);`);
@@ -7343,7 +7394,7 @@ function vygenerujSqlDump() {
   out.push(`CREATE TABLE IF NOT EXISTS person_notes (\n    id         INTEGER PRIMARY KEY AUTOINCREMENT,\n    person_id  TEXT    NOT NULL REFERENCES persons (id) ON DELETE CASCADE,\n    note_text  TEXT    NOT NULL CHECK (length(note_text) <= 250),\n    sort_order INTEGER NOT NULL DEFAULT 0\n);`);
   let noteId = 0;
   ps.forEach(p => packNotesWithStory(p.notes, p.story, p.occupations).forEach((n, i) => { noteId++; out.push(bkpRiadok('person_notes', [noteId, p.id, String(n).slice(0, 250), i])); }));
-  out.push(`CREATE TABLE IF NOT EXISTS person_files (\n    id         TEXT PRIMARY KEY,\n    person_id  TEXT    NOT NULL REFERENCES persons (id) ON DELETE CASCADE,\n    kind       TEXT    NOT NULL CHECK (kind IN ('photo', 'doc')),\n    name       TEXT    NOT NULL,\n    ext        TEXT    NOT NULL DEFAULT '',\n    mime_type  TEXT    NOT NULL DEFAULT 'application/octet-stream',\n    is_main    INTEGER NOT NULL DEFAULT 0 CHECK (is_main IN (0, 1)),\n    content    BLOB    NOT NULL,\n    sort_order INTEGER NOT NULL DEFAULT 0, storage_key TEXT NOT NULL DEFAULT '', size_bytes INTEGER NOT NULL DEFAULT 0, caption TEXT NOT NULL DEFAULT '',\n    CHECK (is_main = 0 OR kind = 'photo')\n);`);
+  out.push(`CREATE TABLE IF NOT EXISTS person_files (\n    id         TEXT PRIMARY KEY,\n    person_id  TEXT    NOT NULL REFERENCES persons (id) ON DELETE CASCADE,\n    kind       TEXT    NOT NULL CHECK (kind IN ('photo', 'doc')),\n    name       TEXT    NOT NULL,\n    ext        TEXT    NOT NULL DEFAULT '',\n    mime_type  TEXT    NOT NULL DEFAULT 'application/octet-stream',\n    is_main    INTEGER NOT NULL DEFAULT 0 CHECK (is_main IN (0, 1)),\n    content    BLOB    NOT NULL,\n    share      INTEGER NOT NULL DEFAULT 0,\n    sort_order INTEGER NOT NULL DEFAULT 0, storage_key TEXT NOT NULL DEFAULT '', size_bytes INTEGER NOT NULL DEFAULT 0, caption TEXT NOT NULL DEFAULT '',\n    CHECK (is_main = 0 OR kind = 'photo')\n);`);
   let missing = 0;
   ps.forEach(p => {
     fileList(p).forEach(([f, kind]) => {
@@ -7351,7 +7402,7 @@ function vygenerujSqlDump() {
       const isMain = kind === 'photo' && f.isMain ? 1 : 0;
       const ext = (f.name || '').split('.').pop().toLowerCase();
       if (!f.data) missing++;
-      out.push(bkpRiadok('person_files', [f.id, p.id, kind, f.name || 'subor', ext, f.mime || '', isMain, { __blobHex: '' }, 0, key, Number(f.size) || 0, f.caption || '']));
+      out.push(`INSERT INTO person_files (id,person_id,kind,name,ext,mime_type,is_main,content,sort_order,storage_key,size_bytes,caption,share) VALUES(${[f.id, p.id, kind, f.name || 'subor', ext, f.mime || '', isMain, { __blobHex: '' }, 0, key, Number(f.size) || 0, f.caption || '', Number(f.share) || 0].map(bkpSqlVal).join(',')});`);
     });
   });
   out.push(`CREATE TABLE IF NOT EXISTS users (\n    id            INTEGER PRIMARY KEY AUTOINCREMENT,\n    username      TEXT NOT NULL UNIQUE COLLATE NOCASE CHECK (length(username) BETWEEN 3 AND 64),\n    password_hash TEXT NOT NULL CHECK (length(password_hash) > 0),\n    created_at    TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))\n);`);
@@ -9127,7 +9178,7 @@ async function generujDocxKnihu(vybraneRodySet = null) {
         }).catch(function () {});
       }
     } else if (d.type === 'chat-expand') {
-      if (d.value) { fr.style.width = '380px'; fr.style.height = 'min(500px, calc(100vh - 32px))'; }
+      if (d.value) { fr.style.width = '380px'; fr.style.height = 'min(500px, calc(100dvh - 32px))'; }
       else { fr.style.width = '260px'; fr.style.height = '40px'; }
       if (typeof window.notebookChat === 'function') window.notebookChat(!!d.value);
     }
